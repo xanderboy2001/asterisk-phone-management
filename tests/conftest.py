@@ -48,14 +48,14 @@ def isolated_settings(
 @pytest.fixture
 def mock_asterisk_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Generator[dict[str, Path]]:
+) -> dict[str, Path]:
     """Create a temporary Asterisk configuration and TFTP directory structure.
 
     Args:
         tmp_path: Pytest temporary directory path.
         monkeypatch: Pytest monkeypatch fixture.
 
-    Yields:
+    Returns:
         Dictionary containing paths to the isolated configuration files.
     """
     etc_dir: Path = tmp_path / "etc" / "asterisk"
@@ -103,7 +103,7 @@ def mock_asterisk_env(
     monkeypatch.setenv("ASTERISK_CLI_TFTPBOOT", str(tftp_dir))
     monkeypatch.setenv("ASTERISK_CLI_LOCK_FILE", str(lock_file))
     get_settings.cache_clear()
-    yield {
+    return {
         "etc_dir": etc_dir,
         "tftp_dir": tftp_dir,
         "backup_dir": backup_dir,

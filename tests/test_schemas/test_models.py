@@ -22,6 +22,7 @@ def test_config_match_immutability(tmp_path: Path) -> None:
         file_path=tmp_path / "test.conf", line_number=10, matched_text="data"
     )
     with pytest.raises(AttributeError):
+        # setattr deliberately attempts mutation to verify the frozen dataclass.
         setattr(match, "line_number", 20)  # ruff: ignore[set-attr-with-constant]
 
 

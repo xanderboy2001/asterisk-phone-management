@@ -4,7 +4,6 @@ Every function here only reads configuration. None of them prompt or print.
 """
 
 import re
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from asterisk_phone_management.core.constants import (
@@ -21,13 +20,32 @@ from asterisk_phone_management.schemas.models import ConfigMatch
 from asterisk_phone_management.services.search import search_for_extension
 
 
-def _parse_xml(file_path: Path) -> ET.Element:
+def _read_xml_tag(file_path: Path, tag: str) -> str:
+    """Read the text value of a tag from a phone configuration file.
+
+    Args:
+        file_path: Path to the .cnf.xml phone configuration.
+        tag: Tag whose text value should be read.
+
+    Returns:
+        The stripped text inside the first matching tag, or an empty string
+        if the tag is not present.
+
+    Raises:
+        AsteriskCliError: If the phone configuration cannot be read.
+    """
     try:
-        return ET.parse(file_path).getroot()
-    except (ET.ParseError, OSError) as e:
+        content = file_path.read_text(encoding="utf-8")
+    except OSError as e:
         msg = f"Could not read phone config {file_path.name}: {e}"
         log.error(msg)
         raise AsteriskCliError(msg) from e
+
+    match = re.search(
+        rf"<{re.escape(tag)}>\s*([^<]*?)\s*</{re.escape(tag)}>",
+        content,
+    )
+    return str(match.group(1)).strip() if match is not None else ""
 
 
 def get_mac_from_ext(matches: list[ConfigMatch]) -> str:
@@ -56,13 +74,9 @@ def get_mac_from_ext(matches: list[ConfigMatch]) -> str:
             if mac_match:
                 return str(mac_match.group(1).upper())
         elif match.file_path.suffixes == [".cnf", ".xml"]:
-            xml_root = _parse_xml(match.file_path)
-            name_element = xml_root.find(".//name")
-            name_text = (
-                (name_element.text or "") if name_element is not None else ""
-            )
-            if name_text:
-                return name_text.upper().removeprefix(SEP_PREFIX)
+            name = _read_xml_tag(match.file_path, "name")
+            if name:
+                return name.upper().removeprefix(SEP_PREFIX)
 
     msg = "Could not determine MAC address from extension number!"
     log.error(msg)
@@ -83,17 +97,9 @@ def get_ext_from_mac(matches: list[ConfigMatch]) -> str:
     """
     for match in matches:
         if match.file_path.suffixes == [".cnf", ".xml"]:
-            xml_root: ET.Element = _parse_xml(match.file_path)
-            extension_element: ET.Element | None = xml_root.find(
-                path=".//featureLabel"
-            )
-            extension_text = (
-                (extension_element.text or "")
-                if extension_element is not None
-                else ""
-            )
-            if extension_text:
-                return extension_text
+            extension = _read_xml_tag(match.file_path, "featureLabel")
+            if extension:
+                return extension
         elif match.file_path.name == EXTENSIONS_CONF_NAME:
             ext_match = re.search(
                 pattern=r"exten\s*=>\s*(\d{4})\s*,", string=match.matched_text

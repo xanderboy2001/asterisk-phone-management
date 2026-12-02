@@ -57,34 +57,13 @@ line-ending = "lf"
 
 [tool.ruff.lint]
 preview = true
-extend-select = [
-  "A",
-  "ANN",
-  "ARG",
-  "B",
-  "C4",
-  "D",
-  "DOC",
-  "E",
-  "EM",
-  "FBT",
-  "G",
-  "I",
-  "ICN",
-  "LOG",
-  "N",
-  "PERF",
-  "PL",
-  "PTH",
-  "PYI",
-  "RUF",
-  "SIM",
-  "TID",
-  "UP",
-  "W",
-]
+select = ["ALL"]
 ignore = [
+  # Repository-level licensing is used instead of per-file copyright headers.
+  "missing-copyright-notice",
+  # Ruff format owns layout, so a separate trailing-comma rule is unnecessary.
   "missing-trailing-comma",
+  # Adjacent strings intentionally wrap long text while preserving exact output.
   "single-line-implicit-string-concatenation",
   # ruff only sees `raise` written directly in a function, so Raises:
   # entries for exceptions raised by helpers (ensure_valid, ask) are
@@ -93,14 +72,42 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = [
+"tests/**/*.py" = [
+  # Pytest uses bare assert statements for expectations.
+  "assert",
+  # Tests mirror validators that intentionally return True or an error string.
   "boolean-type-hint-positional-argument",
-  "line-too-long",
-  "magic-value-comparison",
+  # Fixed test credentials are fixtures, never production secrets.
+  "hardcoded-password-func-arg",
+  # Fixed test passwords and PINs are intentional credential fixtures.
+  "hardcoded-password-string",
+  # tests/ is discovered by pytest and is not an installed package.
+  "implicit-namespace-package",
+  # Focused unit tests intentionally import internal helpers.
   "import-private-name",
+  # Some fixtures preserve long configuration lines verbatim for regression tests.
+  "line-too-long",
+  # Literal expected values make test conditions explicit.
+  "magic-value-comparison",
+  # Tests intentionally exercise selected internal helpers and state.
+  "private-member-access",
+  # Autouse fixtures isolate settings and side effects between tests.
+  "pytest-fixture-autouse",
+  # Subprocess tests intentionally exercise argv-based calls without a shell.
+  "subprocess-without-shell-equals-true",
+  # Subprocess is required to test process-invoking behavior.
+  "suspicious-subprocess-import",
+  # Test names describe behavior; per-test docstrings are not required.
   "undocumented-public-function",
+  # Test doubles may accept callback arguments they intentionally ignore.
   "unused-lambda-argument",
 ]
+# Tests intentionally invoke the Git available on PATH, matching developer usage.
+"tests/test_check_version.py" = ["start-process-with-partial-path"]
+# This test raises inside try to exercise reporting with an active traceback.
+"tests/test_web/test_utils/test_errors.py" = ["raise-within-try"]
+# scripts/ contains standalone entry points, not an importable package.
+"scripts/*.py" = ["implicit-namespace-package"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

@@ -5,7 +5,7 @@ assignments across Asterisk configuration files and IP phone
 provisioning XML configurations.
 """
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, HTTPException, Path
 
@@ -15,12 +15,14 @@ from asterisk_phone_management.core.validators import (
     validate_extension,
     validate_mac_addr,
 )
-from asterisk_phone_management.schemas.models import ConfigMatch
 from asterisk_phone_management.services.search import (
     search_for_caller_id,
     search_for_extension,
     search_for_mac_address,
 )
+
+if TYPE_CHECKING:
+    from asterisk_phone_management.schemas.models import ConfigMatch
 
 router = APIRouter()
 

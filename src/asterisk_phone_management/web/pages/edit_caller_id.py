@@ -118,125 +118,138 @@ async def on_submit(
         reload_after_change(SIP_MODULE)
 
 
+def _caller_id_matches(extension: str) -> list[ConfigMatch]:
+    return [
+        match
+        for match in search_for_extension(extension)
+        if match.matched_text.startswith(CALLERID_DIRECTIVE)
+    ]
+
+
+def _get_selected_matches(
+    matches: list[ConfigMatch],
+    selected_flags: list[bool],
+) -> list[ConfigMatch]:
+    """Return the caller ID matches selected by the user.
+
+    Args:
+        matches: Caller ID configuration matches.
+        selected_flags: Selection state corresponding to each match.
+
+    Returns:
+        The selected configuration matches.
+    """
+    return [
+        match
+        for match, selected in zip(matches, selected_flags, strict=True)
+        if selected
+    ]
+
+
+def _edit_caller_id_page() -> None:
+    """Render the edit caller ID page.
+
+    All search state lives inside this function, so every browser
+    visit gets its own results and selections.
+    """
+    current_matches: list[ConfigMatch] = []
+    selected_flags: list[bool] = []
+    # The extension the current results belong to. Updates use this,
+    # not the input box, so editing the box after a search can't
+    # point the update at a different extension.
+    searched: dict[str, str] = {"extension": ""}
+
+    def _set_selected(index: int, *, checked: bool) -> None:
+        selected_flags[index] = checked
+
+    @ui.refreshable
+    def results_view() -> None:
+        """Render the current matches as selectable cards."""
+        if not current_matches:
+            ui.label("No matches found.").classes(ERROR_TEXT_CLASSES)
+            return
+
+        for idx, match in enumerate(current_matches):
+            with (
+                ui.card().classes(RESULT_CARD_CLASSES),
+                ui.row().classes("items-center gap-2 w-full"),
+            ):
+                ui.checkbox(
+                    value=True,
+                    on_change=lambda e, i=idx: _set_selected(
+                        index=i, checked=bool(e.value)
+                    ),
+                ).mark(f"select-{idx}")
+                with ui.column().classes("flex-grow"):
+                    ui.label(
+                        f"{match.file_path.name}:{match.line_number}"
+                    ).classes(f"font-bold text-[{DRACULA.cyan}]")
+                    ui.label(match.matched_text).classes(
+                        f"text-sm text-[{DRACULA.foreground}]"
+                        " font-mono overflow-x-auto"
+                        " whitespace-nowrap block max-w-full pb-1"
+                    )
+
+    async def _submit(new_caller_id: str | None) -> None:
+        await on_submit(
+            searched["extension"],
+            new_caller_id,
+            _get_selected_matches(current_matches, selected_flags),
+        )
+
+    def _show_update_area() -> None:
+        update_area.clear()
+        if not current_matches:
+            return
+
+        with (
+            update_area,
+            ui.row().classes("w-full items-center justify-center gap-2 mt-4"),
+        ):
+            cid_input = caller_id_input()
+            ui.button(
+                text="Update Selected",
+                on_click=lambda: _submit(cid_input.value),
+            ).props(BUTTON_PROPS).classes(BUTTON_CLASSES)
+            cid_input.on("keydown.enter", lambda: _submit(cid_input.value))
+
+    def _search(ext: str | None) -> None:
+        ext = (ext or "").strip()
+        if not ext:
+            ui.notify(
+                "Please enter an extension.",
+                type="warning",
+                textColor="dark",
+            )
+            return
+
+        current_matches[:] = _caller_id_matches(ext)
+        selected_flags[:] = [True] * len(current_matches)
+        searched["extension"] = ext
+        results_view.refresh()
+        _show_update_area()
+
+    with theme.frame("Edit Caller ID"):
+        ui.label("Edit Caller ID").classes(HEADING_CLASSES)
+
+        with ui.row().classes(
+            "w-full max-w-2xl mx-auto items-center justify-center gap-2"
+        ):
+            ext_input = extension_input()
+            ext_input.on("keydown.enter", lambda: _search(ext_input.value))
+            ui.button(
+                text="Search", on_click=lambda: _search(ext_input.value)
+            ).props(BUTTON_PROPS).classes(BUTTON_CLASSES).mark("search-button")
+
+        with ui.column().classes(RESULTS_CONTAINER_CLASSES):
+            results_view()
+
+        update_area = ui.column().classes(
+            "w-full max-w-2xl mx-auto items-center justify-center"
+        )
+        _show_update_area()
+
+
 def register_page() -> None:
     """Register the edit caller ID page route with NiceGUI."""
-
-    @ui.page("/edit-caller-id")
-    def edit_caller_id_page() -> None:
-        """Render the edit caller ID page.
-
-        All search state lives inside this function, so every browser
-        visit gets its own results and selections.
-        """
-        current_matches: list[ConfigMatch] = []
-        selected_flags: list[bool] = []
-        # The extension the current results belong to. Updates use this,
-        # not the input box, so editing the box after a search can't
-        # point the update at a different extension.
-        searched: dict[str, str] = {"extension": ""}
-
-        def _set_selected(index: int, *, checked: bool) -> None:
-            selected_flags[index] = checked
-
-        def _selected_matches() -> list[ConfigMatch]:
-            return [
-                match
-                for match, selected in zip(
-                    current_matches, selected_flags, strict=True
-                )
-                if selected
-            ]
-
-        @ui.refreshable
-        def results_view() -> None:
-            """Render the current matches as selectable cards."""
-            if not current_matches:
-                ui.label("No matches found.").classes(ERROR_TEXT_CLASSES)
-                return
-
-            for idx, match in enumerate(current_matches):
-                with (
-                    ui.card().classes(RESULT_CARD_CLASSES),
-                    ui.row().classes("items-center gap-2 w-full"),
-                ):
-                    ui.checkbox(
-                        value=True,
-                        on_change=lambda e, i=idx: _set_selected(
-                            index=i, checked=bool(e.value)
-                        ),
-                    ).mark(f"select-{idx}")
-                    with ui.column().classes("flex-grow"):
-                        ui.label(
-                            f"{match.file_path.name}:{match.line_number}"
-                        ).classes(f"font-bold text-[{DRACULA.cyan}]")
-                        ui.label(match.matched_text).classes(
-                            f"text-sm text-[{DRACULA.foreground}]"
-                            " font-mono overflow-x-auto"
-                            " whitespace-nowrap block max-w-full pb-1"
-                        )
-
-        async def _submit(new_caller_id: str | None) -> None:
-            await on_submit(
-                searched["extension"], new_caller_id, _selected_matches()
-            )
-
-        def _show_update_area() -> None:
-            update_area.clear()
-            if not current_matches:
-                return
-
-            with (
-                update_area,
-                ui.row().classes(
-                    "w-full items-center justify-center gap-2 mt-4"
-                ),
-            ):
-                cid_input = caller_id_input()
-                ui.button(
-                    text="Update Selected",
-                    on_click=lambda: _submit(cid_input.value),
-                ).props(BUTTON_PROPS).classes(BUTTON_CLASSES)
-                cid_input.on("keydown.enter", lambda: _submit(cid_input.value))
-
-        def _search(ext: str | None) -> None:
-            ext = (ext or "").strip()
-            if not ext:
-                ui.notify(
-                    "Please enter an extension.",
-                    type="warning",
-                    textColor="dark",
-                )
-                return
-
-            extension_matches: list[ConfigMatch] = search_for_extension(ext)
-            current_matches[:] = [
-                match
-                for match in extension_matches
-                if match.matched_text.startswith(CALLERID_DIRECTIVE)
-            ]
-            selected_flags[:] = [True] * len(current_matches)
-            searched["extension"] = ext
-            results_view.refresh()
-            _show_update_area()
-
-        with theme.frame("Edit Caller ID"):
-            ui.label("Edit Caller ID").classes(HEADING_CLASSES)
-
-            with ui.row().classes(
-                "w-full max-w-2xl mx-auto items-center justify-center gap-2"
-            ):
-                ext_input = extension_input()
-                ext_input.on("keydown.enter", lambda: _search(ext_input.value))
-                ui.button(
-                    text="Search", on_click=lambda: _search(ext_input.value)
-                ).props(BUTTON_PROPS).classes(BUTTON_CLASSES).mark(
-                    "search-button"
-                )
-
-            with ui.column().classes(RESULTS_CONTAINER_CLASSES):
-                results_view()
-
-            update_area = ui.column().classes(
-                "w-full max-w-2xl mx-auto items-center justify-center"
-            )
-            _show_update_area()
+    ui.page("/edit-caller-id")(_edit_caller_id_page)

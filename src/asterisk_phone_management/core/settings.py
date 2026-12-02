@@ -63,7 +63,8 @@ class Settings(BaseSettings):
     phone_ssh_pass: SecretStr = SecretStr("")
 
     # Provisioning and call forwarding
-    sip_secret_mode: SipSecretMode = "random"
+    # "random" names a secret-generation mode; it is not a password.
+    sip_secret_mode: SipSecretMode = "random"  # ruff: ignore[hardcoded-password-string]
     forwarding_gateway: str = ""
 
     # Web authentication and network restrictions.

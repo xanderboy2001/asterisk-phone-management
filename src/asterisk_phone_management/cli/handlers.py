@@ -114,8 +114,10 @@ def _resolve_search_key(search_method: str) -> str | None:
     """
     if search_method == SEARCH_BY_EXTENSION:
         return read_extension()
-    elif search_method == SEARCH_BY_MAC:
+    if search_method == SEARCH_BY_MAC:
         return read_mac_addr()
+
+    return None
 
 
 def handle_remove_phone() -> None:

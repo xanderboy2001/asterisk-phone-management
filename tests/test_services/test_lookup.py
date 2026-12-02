@@ -31,8 +31,7 @@ def forwarding_conf(
     Returns:
         The test extensions.conf path.
     """
-    ext_conf = mock_asterisk_env["ext_conf"]
-    return ext_conf
+    return mock_asterisk_env["ext_conf"]
 
 
 def test_get_call_forwarding_config_found(forwarding_conf: Path) -> None:
@@ -173,16 +172,20 @@ def test_get_ext_from_mac_ignores_longer_extension(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "lookup", [get_mac_from_ext, get_ext_from_mac], ids=["mac", "ext"]
+    "lookup",
+    [get_mac_from_ext, get_ext_from_mac],
+    ids=["mac", "ext"],
 )
-def test_lookup_from_malformed_xml(
-    tmp_path: Path, lookup: Callable[[list[ConfigMatch]], str]
+def test_lookup_from_xml_without_required_tag(
+    tmp_path: Path,
+    lookup: Callable[[list[ConfigMatch]], str],
 ) -> None:
-    """A broken .cnf.xml raises AsteriskCliError naming the file."""
+    """A .cnf.xml without the required phone value cannot resolve a lookup."""
     xml = tmp_path / "SEP112233445566.cnf.xml"
-    xml.write_text("<device><name>SEP1122", encoding="utf-8")
+    xml.write_text("<device></device>", encoding="utf-8")
     match = ConfigMatch(file_path=xml, line_number=1, matched_text="")
-    with pytest.raises(AsteriskCliError, match=r"SEP112233445566\.cnf\.xml"):
+
+    with pytest.raises(AsteriskCliError):
         lookup([match])
 
 

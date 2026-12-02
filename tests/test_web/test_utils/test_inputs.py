@@ -38,7 +38,7 @@ async def test_inputs_render_with_expected_labels(user: User) -> None:
 
 
 @pytest.mark.parametrize(
-    "value,expected",
+    ("value", "expected"),
     [
         ("1234", True),
         ("12", False),
@@ -52,7 +52,7 @@ def test_extension_input_validator_logic(value: str, expected: bool) -> None:
 
 
 @pytest.mark.parametrize(
-    "value,expected", [("AABBCCDDEEFF", True), ("ZZZZZZZZZZZZ", False)]
+    ("value", "expected"), [("AABBCCDDEEFF", True), ("ZZZZZZZZZZZZ", False)]
 )
 def test_mac_address_validator_logic(value: str, expected: bool) -> None:
     """Validate MAC address rules independently of UI runtime context."""
