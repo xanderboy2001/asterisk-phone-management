@@ -12,6 +12,7 @@ from asterisk_phone_management.core.exceptions import (
     AsteriskCliError,
     AsteriskServiceError,
     DeviceCommunicationError,
+    RebootUnconfirmedError,
 )
 from asterisk_phone_management.core.settings import get_settings
 from asterisk_phone_management.services import device_actions
@@ -131,10 +132,10 @@ def _child(expect_results: list[object]) -> MagicMock:
 def test_send_reboot_command_follows_dialogue() -> None:
     """Verify every prompt is answered in order, then the session end is awaited."""
     child = _child([0, 0, 0, 0, 0])
-    device_actions._send_reboot_command(child, "test-pass")
+    assert device_actions._send_reboot_command(child, "test-pass", 9) is True
     assert child.expect.call_args_list == [
         *(call(prompt) for prompt in PROMPTS),
-        call([pexpect.EOF, pexpect.TIMEOUT]),
+        call([pexpect.EOF, pexpect.TIMEOUT], timeout=9),
     ]
     assert child.sendline.call_args_list == [
         call("test-pass"),
@@ -152,8 +153,15 @@ def test_send_reboot_command_stops_before_reboot(
     """Verify a missing prompt raises and ``reboot`` is never sent."""
     child = _child([0] * failing_step + [error("no prompt")])
     with pytest.raises(error):
-        device_actions._send_reboot_command(child, "test-pass")
+        device_actions._send_reboot_command(child, "test-pass", 5)
     assert call("reboot") not in child.sendline.call_args_list
+
+
+def test_send_reboot_command_quiet_session_is_unconfirmed() -> None:
+    """Verify a session still open after ``reboot`` is reported as False."""
+    child = _child([0, 0, 0, 0, 1])
+    assert device_actions._send_reboot_command(child, "test-pass", 5) is False
+    assert call("reboot") in child.sendline.call_args_list
 
 
 def test_ssh_args_put_options_before_destination() -> None:
@@ -165,35 +173,19 @@ def test_ssh_args_put_options_before_destination() -> None:
     assert "NumberOfPasswordPrompts=1" in args
 
 
-@pytest.mark.parametrize(
-    ("final_match", "expected"),
-    [
-        pytest.param(0, True, id="eof"),
-        pytest.param(
-            1,
-            False,
-            id="timeout",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason=(
-                    "Known bug: a phone that goes quiet after ``reboot`` is "
-                    "reported as rebooted. Remove this mark when it's fixed."
-                ),
-            ),
-        ),
-    ],
-)
-def test_invoke_phone_reboot_result(
-    mock_spawn: MagicMock, final_match: int, expected: bool
-) -> None:
-    """Only a session that ends after ``reboot`` counts as a reboot."""
-    child = _child([0, 0, 0, 0, final_match])
+def test_invoke_phone_reboot_confirmed(mock_spawn: MagicMock) -> None:
+    """Verify a session that ends after ``reboot`` counts as a reboot."""
+    child = _child([0, 0, 0, 0, 0])
     mock_spawn.return_value = child
     assert (
         device_actions._invoke_phone_reboot(
             "192.168.1.50", "test-user", "test-pass", timeout=7
         )
-        is expected
+        is True
+    )
+    assert child.expect.call_args == call(
+        [pexpect.EOF, pexpect.TIMEOUT],
+        timeout=device_actions._DISCONNECT_TIMEOUT,
     )
     mock_spawn.assert_called_once_with(
         command="ssh",
@@ -202,6 +194,26 @@ def test_invoke_phone_reboot_result(
         timeout=7,
     )
     child.close.assert_called_once_with(force=True)
+
+
+def test_invoke_phone_reboot_unconfirmed(
+    mock_spawn: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Verify a session that goes quiet after ``reboot`` isn't a success."""
+    child = _child([0, 0, 0, 0, 1])
+    mock_spawn.return_value = child
+    expected = (
+        r"Sent reboot to 192\.168\.1\.50, but the phone didn't disconnect "
+        rf"within {device_actions._DISCONNECT_TIMEOUT}s\. "
+        r"Check whether it restarted\."
+    )
+    with pytest.raises(RebootUnconfirmedError, match=expected):
+        device_actions._invoke_phone_reboot(
+            "192.168.1.50", "test-user", "test-pass"
+        )
+    child.close.assert_called_once_with(force=True)
+    assert "Successfully" not in caplog.text
+    assert "test-pass" not in caplog.text
 
 
 @pytest.mark.parametrize("error", [pexpect.TIMEOUT, pexpect.EOF])
@@ -504,6 +516,26 @@ def test_reboot_phone_failure(mocker: MockerFixture) -> None:
     with pytest.raises(
         DeviceCommunicationError, match="Failed to deliver reboot command"
     ):
+        device_actions.reboot_phone("1001")
+
+
+@pytest.mark.usefixtures("phone_credentials")
+def test_reboot_phone_unconfirmed_raises(
+    mocker: MockerFixture, mock_spawn: MagicMock
+) -> None:
+    """Verify a phone that stays connected after ``reboot`` is an error."""
+    mocker.patch.object(
+        device_actions, "search_for_extension", return_value=["match"]
+    )
+    mocker.patch.object(
+        device_actions, "get_mac_from_ext", return_value="112233445566"
+    )
+    mocker.patch.object(
+        device_actions, "_get_ip_address", return_value="192.168.1.50"
+    )
+    mock_spawn.return_value = _child([0, 0, 0, 0, 1])
+
+    with pytest.raises(DeviceCommunicationError, match="didn't disconnect"):
         device_actions.reboot_phone("1001")
 
 

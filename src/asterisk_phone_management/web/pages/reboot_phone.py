@@ -5,6 +5,7 @@ from nicegui import ui
 from asterisk_phone_management.core.exceptions import (
     AsteriskCliError,
     DeviceCommunicationError,
+    RebootUnconfirmedError,
 )
 from asterisk_phone_management.core.validators import validate_extension
 from asterisk_phone_management.services.device_actions import reboot_phone
@@ -50,6 +51,13 @@ async def on_submit(extension: str | None) -> None:
             ui.notify(
                 f"Successfully sent reboot command to {extension}.",
                 type="positive",
+            )
+        except RebootUnconfirmedError as e:
+            ui.notify(
+                f"Couldn't confirm that {extension} rebooted: {e!s}",
+                type="warning",
+                multi_line=True,
+                textColor="dark",
             )
         except DeviceCommunicationError as e:
             ui.notify(

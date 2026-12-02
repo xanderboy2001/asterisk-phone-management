@@ -18,6 +18,7 @@ from asterisk_phone_management.core.exceptions import (
     AsteriskCliError,
     AsteriskServiceError,
     DeviceCommunicationError,
+    RebootUnconfirmedError,
 )
 from asterisk_phone_management.core.settings import get_settings
 from asterisk_phone_management.core.validators import (
@@ -32,6 +33,11 @@ from asterisk_phone_management.services.search import (
 )
 
 EXPECTED_FIELD_COUNT: int = len(ActiveCall.FIELD_ORDER)
+
+# Seconds to wait for a phone to close the SSH session after ``reboot``.
+# Kept equal to the default prompt timeout unless real phones have been
+# timed. Raise it if phones often take longer to drop the session.
+_DISCONNECT_TIMEOUT: int = 5
 
 
 @dataclass(frozen=True)
@@ -169,12 +175,24 @@ def _ssh_args(username: str, ip_address: str, timeout: int) -> list[str]:
     ]
 
 
-def _send_reboot_command(child: "pexpect.spawn[str]", password: str) -> None:
+def _send_reboot_command(
+    child: "pexpect.spawn[str]", password: str, disconnect_timeout: int
+) -> bool:
     """Send SSH debug authentication and reboot commands to a Cisco IP phone.
+
+    After ``reboot`` is sent, wait for the phone to close the session.
+    A phone that restarts drops the connection, so only that counts as
+    confirmation.
 
     Args:
         child: Spawned pexpect process connected to the phone.
         password: Password for phone SSH access.
+        disconnect_timeout: Seconds to wait for the session to close after
+            ``reboot`` is sent.
+
+    Returns:
+        True if the phone closed the session after ``reboot``. False if
+        the session was still open after ``disconnect_timeout`` seconds.
 
     Raises:
         pexpect.TIMEOUT: If a prompt before ``reboot`` doesn't appear in time.
@@ -191,9 +209,12 @@ def _send_reboot_command(child: "pexpect.spawn[str]", password: str) -> None:
         log.debug("Waiting for %r", prompt)
         child.expect(prompt)
         child.sendline(response)
-    # The phone either hangs up or goes quiet while it reboots. Listing
-    # both as patterns means neither is raised as an error here.
-    child.expect([pexpect.EOF, pexpect.TIMEOUT])
+    # Listing TIMEOUT as a pattern returns its index instead of raising,
+    # so a quiet session can be reported as unconfirmed.
+    matched = child.expect(
+        [pexpect.EOF, pexpect.TIMEOUT], timeout=disconnect_timeout
+    )
+    return matched == 0
 
 
 def _close_quietly(child: "pexpect.spawn[str]") -> None:
@@ -213,7 +234,7 @@ def _invoke_phone_reboot(
 
     Connects with the system's ``ssh`` binary, completes the two-stage Cisco
     debug login, and sends ``reboot``. The ssh process is always closed
-    before returning.
+    before returning or raising.
 
     Args:
         ip_address: The target phone's IP address.
@@ -223,10 +244,15 @@ def _invoke_phone_reboot(
             Defaults to 5.
 
     Returns:
-        True if ``reboot`` was sent and the session then ended or timed out.
+        True if ``reboot`` was sent and the session then closed the session.
         False if ssh couldn't start, or the session ended or timed out before
         ``reboot`` was sent (unreachable, wrong password, or an unexpected
         prompt).
+
+    Raises:
+        RebootUnconfirmedError: If ``reboot`` was sent but the session was
+            still open after ``_DISCONNECT_TIMEOUT`` seconds. The phone may
+            not have restarted.
     """
     log.info("Connecting to %s via SSH...", ip_address)
     try:
@@ -240,7 +266,9 @@ def _invoke_phone_reboot(
         log.error("Could not start an SSH session to %s: %s", ip_address, e)
         return False
     try:
-        _send_reboot_command(child, password)
+        disconnected = _send_reboot_command(
+            child, password, _DISCONNECT_TIMEOUT
+        )
     except (pexpect.TIMEOUT, pexpect.EOF) as e:
         log.error(
             "SSH session with %s ended before the reboot command was sent "
@@ -256,7 +284,15 @@ def _invoke_phone_reboot(
     finally:
         _close_quietly(child)
 
-    log.info("Successfully sent reboot command to %s", ip_address)
+    if not disconnected:
+        msg = (
+            f"Sent reboot to {ip_address}, but the phone didn't disconnect "
+            f"within {_DISCONNECT_TIMEOUT}s. Check whether it restarted."
+        )
+        log.warning(msg)
+        raise RebootUnconfirmedError(msg)
+
+    log.info("Phone %s closed the session after reboot", ip_address)
     return True
 
 
@@ -398,6 +434,9 @@ def get_active_calls() -> list[ActiveCall]:
 def reboot_phone(extension: str) -> None:
     """Reboot a phone given its extension.
 
+    The reboot only counts as successful if the phone closes the SSH
+    session after ``reboot`` is sent.
+
     Args:
         extension: The target phone extension.
 
@@ -407,6 +446,9 @@ def reboot_phone(extension: str) -> None:
             found for the extension.
         DeviceCommunicationError: If the phone's IP address cannot be
             resolved, or the reboot command could not be delivered.
+        RebootUnconfirmedError: A ``DeviceCommunicationError`` raised if
+            ``reboot`` was sent but the phone didn't disconnect, so the
+            restart is unconfirmed.
     """
     ensure_valid(validate_extension(extension))
     username, password = _get_phone_credentials()
