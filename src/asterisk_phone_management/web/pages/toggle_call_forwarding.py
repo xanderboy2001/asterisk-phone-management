@@ -15,13 +15,12 @@ from asterisk_phone_management.services.call_forwarding import (
 )
 from asterisk_phone_management.services.device_actions import DIALPLAN_MODULE
 from asterisk_phone_management.web.utils import theme
+from asterisk_phone_management.web.utils.dialogs import confirm
 from asterisk_phone_management.web.utils.errors import report_unexpected_error
 from asterisk_phone_management.web.utils.reload import reload_after_change
 from asterisk_phone_management.web.utils.styles import (
     BUTTON_CLASSES,
     BUTTON_PROPS,
-    BUTTON_PROPS_NEGATIVE,
-    BUTTON_PROPS_POSITIVE,
     HEADING_CLASSES,
 )
 
@@ -73,23 +72,10 @@ async def on_submit(user: CallForwardingDefinition) -> None:
     action: Literal["enable", "disable"] = (
         "disable" if currently_enabled else "enable"
     )
-
-    with ui.dialog() as dialog, ui.card():
-        state = "enabled" if currently_enabled else "disabled"
-        ui.label(f"Call forwarding is {state}. Would you like to {action} it?")
-        with ui.row().classes("w-full justify-end"):
-            ui.button(
-                "No", on_click=lambda: dialog.submit(result=False)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_NEGATIVE).mark(
-                "confirm-no"
-            )
-            ui.button(
-                "Yes", on_click=lambda: dialog.submit(result=True)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_POSITIVE).mark(
-                "confirm-yes"
-            )
-
-    confirmed = await dialog
+    state = "enabled" if currently_enabled else "disabled"
+    confirmed = await confirm(
+        f"Call forwarding is {state}. Would you like to {action} it?"
+    )
 
     if not confirmed:
         ui.notify("Cancelled", type="info", textColor="dark")

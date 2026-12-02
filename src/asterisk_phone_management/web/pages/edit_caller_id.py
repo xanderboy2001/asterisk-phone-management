@@ -19,6 +19,7 @@ from asterisk_phone_management.services.caller_id import edit_caller_id
 from asterisk_phone_management.services.device_actions import SIP_MODULE
 from asterisk_phone_management.services.search import search_for_extension
 from asterisk_phone_management.web.utils import theme
+from asterisk_phone_management.web.utils.dialogs import confirm
 from asterisk_phone_management.web.utils.errors import report_unexpected_error
 from asterisk_phone_management.web.utils.inputs import (
     caller_id_input,
@@ -28,8 +29,6 @@ from asterisk_phone_management.web.utils.reload import reload_after_change
 from asterisk_phone_management.web.utils.styles import (
     BUTTON_CLASSES,
     BUTTON_PROPS,
-    BUTTON_PROPS_NEGATIVE,
-    BUTTON_PROPS_POSITIVE,
     ERROR_TEXT_CLASSES,
     HEADING_CLASSES,
     RESULT_CARD_CLASSES,
@@ -107,26 +106,12 @@ async def on_submit(
     count: int = len(selected_matches)
     entries: Literal["entry", "entries"] = "entry" if count == 1 else "entries"
 
-    with ui.dialog() as dialog, ui.card():
-        ui.label(
-            f"Are you sure you want to set the caller ID of {count} "
-            f"{entries} for extension {extension} "
-            f"to '{new_caller_id}'?"
-        )
-        with ui.row().classes("w-full justify-end"):
-            ui.button(
-                "No", on_click=lambda: dialog.submit(result=False)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_NEGATIVE).mark(
-                "confirm-no"
-            )
-            ui.button(
-                "Yes", on_click=lambda: dialog.submit(result=True)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_POSITIVE).mark(
-                "confirm-yes"
-            )
-
-    confirmed = await dialog
-
+    confirmation_msg = (
+        f"Are you sure you want to set the caller ID of {count} "
+        f"{entries} for extension {extension} "
+        f"to '{new_caller_id}'?"
+    )
+    confirmed = await confirm(confirmation_msg)
     if confirmed and _save_caller_id(
         extension, new_caller_id, selected_matches, entries
     ):

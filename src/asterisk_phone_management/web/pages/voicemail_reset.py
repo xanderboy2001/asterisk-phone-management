@@ -10,14 +10,13 @@ from asterisk_phone_management.core.validators import validate_extension
 from asterisk_phone_management.services.device_actions import VOICEMAIL_MODULE
 from asterisk_phone_management.services.voicemail import reset_vm_password
 from asterisk_phone_management.web.utils import theme
+from asterisk_phone_management.web.utils.dialogs import confirm
 from asterisk_phone_management.web.utils.errors import report_unexpected_error
 from asterisk_phone_management.web.utils.inputs import extension_input
 from asterisk_phone_management.web.utils.reload import reload_after_change
 from asterisk_phone_management.web.utils.styles import (
     BUTTON_CLASSES,
     BUTTON_PROPS,
-    BUTTON_PROPS_NEGATIVE,
-    BUTTON_PROPS_POSITIVE,
     HEADING_CLASSES,
 )
 
@@ -38,28 +37,19 @@ async def on_submit(extension: str | None) -> None:
         ui.notify(str(validation_result), type="negative", textColor="dark")
         return
 
-    with ui.dialog() as dialog, ui.card():
-        ui.label(
-            "Are you sure you want to reset the voicemail "
-            f"password for {extension}?"
-        )
-        ui.label(
-            f"The new PIN will be {extension}, the extension number. "
-            "Ask the user to change it the next time they check voicemail."
-        ).mark("pin-policy")
-        with ui.row().classes("w-full justify-end"):
-            ui.button(
-                "No", on_click=lambda: dialog.submit(result=False)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_NEGATIVE).mark(
-                "confirm-no"
-            )
-            ui.button(
-                "Yes", on_click=lambda: dialog.submit(result=True)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_POSITIVE).mark(
-                "confirm-yes"
-            )
-
-    confirmed = await dialog
+    confirmation_message = (
+        "Are you sure you want to reset the voicemail "
+        f"password for {extension}?"
+    )
+    confirmation_detail = (
+        f"The new PIN will be {extension}, the extension number. "
+        "Ask the user to change it the next time they check voicemail."
+    )
+    confirmed = await confirm(
+        message=confirmation_message,
+        detail=confirmation_detail,
+        detail_mark="pin-policy",
+    )
 
     if not confirmed:
         return
