@@ -9,13 +9,12 @@ from asterisk_phone_management.core.exceptions import (
 from asterisk_phone_management.core.validators import validate_extension
 from asterisk_phone_management.services.device_actions import reboot_phone
 from asterisk_phone_management.web.utils import theme
+from asterisk_phone_management.web.utils.dialogs import confirm
 from asterisk_phone_management.web.utils.errors import report_unexpected_error
 from asterisk_phone_management.web.utils.inputs import extension_input
 from asterisk_phone_management.web.utils.styles import (
     BUTTON_CLASSES,
     BUTTON_PROPS,
-    BUTTON_PROPS_NEGATIVE,
-    BUTTON_PROPS_POSITIVE,
     HEADING_CLASSES,
 )
 
@@ -36,21 +35,9 @@ async def on_submit(extension: str | None) -> None:
         ui.notify(str(validation_result), type="negative", textColor="dark")
         return
 
-    with ui.dialog() as dialog, ui.card():
-        ui.label(f"Are you sure you want to reboot extension {extension}?")
-        with ui.row().classes("w-full justify-end"):
-            ui.button(
-                "No", on_click=lambda: dialog.submit(result=False)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_NEGATIVE).mark(
-                "confirm-no"
-            )
-            ui.button(
-                "Yes", on_click=lambda: dialog.submit(result=True)
-            ).classes(BUTTON_CLASSES).props(BUTTON_PROPS_POSITIVE).mark(
-                "confirm-yes"
-            )
-
-    confirmed = await dialog
+    confirmed = await confirm(
+        f"Are you sure you want to reboot extension {extension}?"
+    )
 
     if confirmed:
         try:

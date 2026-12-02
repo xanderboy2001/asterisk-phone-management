@@ -270,7 +270,7 @@ def search_for_mac_address(mac_address: str) -> list[ConfigMatch]:
         )
         all_matches.extend(_log_and_collect_matches(found))
 
-    xml_needle: str = f"<name>{SEP_PREFIX}{mac_address}</name>"
+    xml_needle: str = f"<name>{SEP_PREFIX}{mac_address}</name>".upper()
 
     for file in get_settings().tftpboot.glob("*.cnf.xml"):
         found = _scan_file(

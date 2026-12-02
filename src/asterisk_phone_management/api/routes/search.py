@@ -61,16 +61,7 @@ def search_extension(
             detail=f"No references to extension {extension} were found.",
         )
 
-    response_data: list[ConfigMatchResponse] = [
-        ConfigMatchResponse(
-            file_path=str(match.file_path),
-            line_number=match.line_number,
-            matched_text=match.matched_text,
-        )
-        for match in matches
-    ]
-
-    return response_data
+    return [ConfigMatchResponse.model_validate(match) for match in matches]
 
 
 @router.get(
@@ -113,16 +104,7 @@ def search_mac_address(
             detail=f"No references to MAC address {mac_address} were found.",
         )
 
-    response_data: list[ConfigMatchResponse] = [
-        ConfigMatchResponse(
-            file_path=str(match.file_path),
-            line_number=match.line_number,
-            matched_text=match.matched_text,
-        )
-        for match in matches
-    ]
-
-    return response_data
+    return [ConfigMatchResponse.model_validate(match) for match in matches]
 
 
 @router.get(
@@ -156,13 +138,4 @@ def search_caller_id(
             detail=f"No references to caller ID {caller_id} were found.",
         )
 
-    response_data: list[ConfigMatchResponse] = [
-        ConfigMatchResponse(
-            file_path=str(match.file_path),
-            line_number=match.line_number,
-            matched_text=match.matched_text,
-        )
-        for match in matches
-    ]
-
-    return response_data
+    return [ConfigMatchResponse.model_validate(match) for match in matches]

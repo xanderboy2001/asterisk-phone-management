@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
+from asterisk_phone_management.api import ConfigMatchResponse
 from asterisk_phone_management.api.app import create_app
 from asterisk_phone_management.schemas.models import ConfigMatch
 
@@ -183,4 +184,20 @@ def test_search_caller_id_not_found(
     assert (
         response.json()["detail"]
         == "No references to caller ID AABBCCDDEEFF were found."
+    )
+
+
+def test_config_match_response_from_domain_model() -> None:
+    match = ConfigMatch(
+        file_path=Path("/etc/asterisk/sip.conf"),
+        line_number=42,
+        matched_text="callerid=John <1001>",
+    )
+
+    response = ConfigMatchResponse.model_validate(match)
+
+    assert response == ConfigMatchResponse(
+        file_path="/etc/asterisk/sip.conf",
+        line_number=42,
+        matched_text="callerid=John <1001>",
     )
