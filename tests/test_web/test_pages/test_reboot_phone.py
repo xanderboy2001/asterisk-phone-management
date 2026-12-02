@@ -9,6 +9,7 @@ from nicegui.testing import User
 from asterisk_phone_management.core.exceptions import (
     AsteriskCliError,
     DeviceCommunicationError,
+    RebootUnconfirmedError,
 )
 from asterisk_phone_management.web.pages import reboot_phone as reboot_page
 
@@ -77,6 +78,31 @@ async def test_reboot_device_communication_error(
     with user.scope(ui.dialog):
         user.find(marker="confirm-yes").click()
     await user.should_see("Failed to reboot 1234: SSH timed out")
+
+
+async def test_reboot_unconfirmed_is_reported(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify a reboot the phone didn't confirm is a warning, not a success."""
+    monkeypatch.setattr(
+        reboot_page,
+        "reboot_phone",
+        MagicMock(
+            side_effect=RebootUnconfirmedError(
+                "Sent reboot to 192.168.1.50, but the phone didn't disconnect "
+                "within 5s. Check whether it restarted."
+            )
+        ),
+    )
+    await user.open("/reboot-phone")
+    user.find("Enter an Extension").type("1234")
+    user.find("Submit").click()
+    await user.should_see("Are you sure you want to reboot extension 1234?")
+    with user.scope(ui.dialog):
+        user.find(marker="confirm-yes").click()
+    await user.should_see("Couldn't confirm that 1234 rebooted")
+    await user.should_see("didn't disconnect within 5s")
+    await user.should_not_see("Successfully sent reboot command")
 
 
 async def test_reboot_generic_cli_error(

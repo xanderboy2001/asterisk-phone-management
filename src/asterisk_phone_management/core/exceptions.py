@@ -15,3 +15,11 @@ class FileTransactionError(AsteriskCliError):
 
 class DeviceCommunicationError(AsteriskCliError):
     """Raised when SSH or network communication with a phone fails."""
+
+
+class RebootUnconfirmedError(DeviceCommunicationError):
+    """Raised when ``reboot`` was sent but the phone didn't disconnect.
+
+    The phone may still be restarting, or it may have ignored the command.
+    The operator should check whether it restarted.
+    """
