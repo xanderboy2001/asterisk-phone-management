@@ -18,6 +18,8 @@ Used by a pre-commit hook, by CI, and by the release workflow.
 import argparse
 import re
 import shutil
+
+# This script intentionally invokes Git, resolved with shutil.which().
 import subprocess
 import sys
 import tomllib
@@ -101,8 +103,10 @@ def release_tags() -> list[Version]:
     if git is None:
         msg = "git is not installed."
         raise RuntimeError(msg)
+    # Git receives a fixed argv list, so no shell parsing is required.
     result = subprocess.run(
         [git, "tag", "--list", "v*"],
+        shell=False,
         capture_output=True,
         text=True,
         check=True,
@@ -184,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         release=args.release,
     )
     if error:
+        # CLI validation failures intentionally go directly to stderr.
         print(error, file=sys.stderr)
         return 1
     return 0

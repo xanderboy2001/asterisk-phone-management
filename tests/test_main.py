@@ -25,11 +25,7 @@ def test_parse_args_verbose() -> None:
 
 
 @pytest.mark.usefixtures("mock_asterisk_env")
-def test_ensure_required_paths_success(mocker: MockerFixture) -> None:
-    mocker.patch(
-        "asterisk_phone_management.main.Path.exists",
-        return_value=True,
-    )
+def test_ensure_required_paths_success() -> None:
     ensure_required_paths()
 
 

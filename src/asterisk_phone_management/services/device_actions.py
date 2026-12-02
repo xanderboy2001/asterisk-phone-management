@@ -3,6 +3,8 @@
 import contextlib
 import re
 import shutil
+
+# Device actions intentionally invoke trusted local system utilities.
 import subprocess
 from dataclasses import dataclass
 
@@ -86,6 +88,7 @@ def _get_ip_address(mac_address: str) -> str:
     sep_mac: str = f"{SEP_PREFIX}{mac_address}"
     asterisk_path = _asterisk_binary()
     try:
+        # Asterisk is resolved 1st and receives argv directly without a shell
         output = subprocess.run(
             [asterisk_path, "-rx", f"sip show peer {sep_mac}"],
             capture_output=True,
@@ -104,6 +107,7 @@ def _get_ip_address(mac_address: str) -> str:
     ip_address: str = str(match.group(1)) if match is not None else ""
 
     # Asterisk reports 0.0.0.0 for a peer that isn't registered.
+    # Asterisk uses 0.0.0.0 as unregistered-peer sentinel, not a bind address.
     if not ip_address or ip_address == "0.0.0.0":
         msg = f"Could not resolve an IP address for {sep_mac}."
         log.error(msg)
@@ -150,7 +154,7 @@ def _ssh_args(username: str, ip_address: str, timeout: int) -> list[str]:
     """
     return [
         "-t",
-        # Trust a phone's key on first connect; refuse if it later changes.
+        # Trust a phone's key on 1st connect; refuse if it later changes.
         "-o",
         "StrictHostKeyChecking=accept-new",
         # Fail fast when a phone is unreachable.
@@ -273,6 +277,7 @@ def _is_asterisk_running() -> bool:
         raise AsteriskCliError(msg)
 
     try:
+        # pgrep is resolved 1st and receives fixed arguments without a shell
         result = subprocess.run(
             [pgrep_path, "-x", "asterisk"],
             stdout=subprocess.DEVNULL,
@@ -302,6 +307,7 @@ def reload_asterisk_module(command: str, friendly_name: str) -> None:
 
     log.info("Reloading %s...", friendly_name)
     try:
+        # Asterisk is resolved 1st and receives argv directly without a shell
         subprocess.run(
             [asterisk_path, "-rx", command],
             check=True,
@@ -343,6 +349,7 @@ def get_active_calls() -> list[ActiveCall]:
         an empty list if Asterisk cannot be reached or reports no calls.
     """
     try:
+        # Asterisk is resolved 1st and receives fixed arguments without a shell
         result = subprocess.run(
             [_asterisk_binary(), "-rx", "core show channels concise"],
             capture_output=True,

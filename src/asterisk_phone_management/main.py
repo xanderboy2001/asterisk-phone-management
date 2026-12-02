@@ -1,7 +1,10 @@
 """A Python module to manage the Asterisk Phone system."""
 
 import argparse
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 import questionary
 from pydantic import ValidationError

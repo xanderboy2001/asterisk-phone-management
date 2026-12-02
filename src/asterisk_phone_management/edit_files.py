@@ -2,6 +2,8 @@
 
 import shlex
 import shutil
+
+# This module intentionally launches the configured local editor.
 import subprocess
 from pathlib import Path
 
@@ -102,6 +104,7 @@ def edit_files() -> None:
 
     try:
         with ConfigTransaction((selected_file,)):
+            # The validated editor argv is passed directly; no shell is needed.
             subprocess.run([*editor_argv, str(selected_file)], check=True)
     except (subprocess.CalledProcessError, OSError) as e:
         msg = f"Editor session for {selected_file.name} failed: {e}"
