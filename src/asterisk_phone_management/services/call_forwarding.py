@@ -12,13 +12,13 @@ from asterisk_phone_management.core.exceptions import (
     AsteriskServiceError,
     FileTransactionError,
 )
+from asterisk_phone_management.core.files import atomic_write_text
 from asterisk_phone_management.core.settings import get_settings
 from asterisk_phone_management.core.transactions import ConfigTransaction
-from asterisk_phone_management.helpers import (
-    atomic_write_text,
+from asterisk_phone_management.schemas.models import ConfigMatch
+from asterisk_phone_management.services.lookup import (
     get_call_forwarding_config,
 )
-from asterisk_phone_management.schemas.models import ConfigMatch
 
 GATEWAY_ENV: str = "ASTERISK_CLI_FORWARDING_GATEWAY"
 

@@ -7,10 +7,6 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
 
-import questionary
-
-from asterisk_phone_management.cli.prompts import ask, read_mac_addr
-from asterisk_phone_management.cli.views import print_phone_table
 from asterisk_phone_management.core.constants import (
     MAILBOX_CONTEXT,
     SEARCH_BY_EXTENSION,
@@ -24,7 +20,11 @@ from asterisk_phone_management.core.exceptions import (
     AsteriskServiceError,
     FileTransactionError,
 )
-from asterisk_phone_management.core.settings import get_settings
+from asterisk_phone_management.core.files import (
+    atomic_write_text,
+    copy_file_safe,
+)
+from asterisk_phone_management.core.settings import Settings, get_settings
 from asterisk_phone_management.core.transactions import ConfigTransaction
 from asterisk_phone_management.core.validators import (
     ensure_valid,
@@ -35,17 +35,14 @@ from asterisk_phone_management.core.validators import (
     validate_mac_addr,
     validate_vm_field,
 )
-from asterisk_phone_management.helpers import (
-    atomic_write_text,
-    copy_file_safe,
+from asterisk_phone_management.schemas.models import (
+    Phone,
+    Voicemail,
+)
+from asterisk_phone_management.services.lookup import (
     get_caller_id_from_ext,
     get_ext_from_mac,
     get_mac_from_ext,
-)
-from asterisk_phone_management.schemas.models import (
-    ConfigMatch,
-    Phone,
-    Voicemail,
 )
 from asterisk_phone_management.services.search import (
     extension_line_re,
@@ -260,21 +257,31 @@ def _remove_voicemail_entry(vm_conf: Path, extension: str) -> None:
     log.debug("Removed voicemail box %s from %s", extension, vm_conf.name)
 
 
-def _deprovision_phone(extension: str, mac_address: str) -> None:
+def remove_phone(phone: Phone) -> None:
     """Deprovision a phone across all system config files and delete XML.
 
+    This function never prompts. Callers confirm with the operator first,
+    usually after lookup the phone up with ``resolve_phone``.
+
     Args:
-        extension: The phone extension.
-        mac_address: The MAC address.
+        phone: The phone to remove.
 
     Raises:
+        AsteriskCliError: If the extension or MAC address is invalid.
+            Nothing is changed.
         AsteriskServiceError: If any part of deprovisioning fails. The
             three config files are rolled back to their prior state
             before this is raised.
     """
+    # The MAC becomes part of a file name, so check it before using it.
+    ensure_valid(result=validate_extension(extension=phone.extension))
+    ensure_valid(result=validate_mac_addr(mac_address=phone.mac_address))
+    phone = dataclasses.replace(
+        phone, mac_address=normalize_mac_addr(mac_address=phone.mac_address)
+    )
     xml_path = (
         get_settings().tftpboot
-        / f"{SEP_PREFIX}{mac_address}{XML_CONFIG_EXTENSION}"
+        / f"{SEP_PREFIX}{phone.mac_address}{XML_CONFIG_EXTENSION}"
     )
 
     try:
@@ -285,9 +292,13 @@ def _deprovision_phone(extension: str, mac_address: str) -> None:
                 get_settings().voicemail_conf,
             )
         ):
-            _remove_sip_section(get_settings().sip_conf, mac_address)
-            _remove_extension_lines(get_settings().extensions_conf, extension)
-            _remove_voicemail_entry(get_settings().voicemail_conf, extension)
+            _remove_sip_section(get_settings().sip_conf, phone.mac_address)
+            _remove_extension_lines(
+                get_settings().extensions_conf, phone.extension
+            )
+            _remove_voicemail_entry(
+                get_settings().voicemail_conf, phone.extension
+            )
             _remove_cnf_xml(xml_path)
     except (OSError, AsteriskCliError) as err:
         msg = f"File system error during phone deprovisioning: {err}"
@@ -295,8 +306,8 @@ def _deprovision_phone(extension: str, mac_address: str) -> None:
 
     log.info(
         "Successfully deprovisioned phone (Extension: %s, MAC: %s)",
-        extension,
-        mac_address,
+        phone.extension,
+        phone.mac_address,
     )
 
 
@@ -524,8 +535,74 @@ def _validate_registration(phone: Phone, voicemail: Voicemail | None) -> None:
         ensure_valid(validate_email(voicemail.email))
 
 
+def resolve_phone(search_method: str, search_key: str) -> Phone:
+    """Find an existing phone by extension or MAC address.
+
+    This function only reads configuration. It never prompts, displays
+    a table, or changes files.
+
+    Args:
+        search_method: Either SEARCH_BY_EXTENSION or SEARCH_BY_MAC.
+        search_key: The extension or MAC address to look up.
+
+    Returns:
+        The resolved extension, normalized MAC address, and caller ID.
+
+    Raises:
+        AsteriskCliError: If the search method or key is invalid, no
+            phone is found, or the phone's identity cannot be resolved.
+    """
+    if search_method == SEARCH_BY_EXTENSION:
+        ensure_valid(validate_extension(search_key))
+        extension = search_key
+        extension_matches = search_for_extension(extension)
+
+        if not extension_matches:
+            msg = f"Could not find phone with extension {extension}."
+            raise AsteriskCliError(msg)
+
+        mac_address = get_mac_from_ext(matches=extension_matches)
+
+    elif search_method == SEARCH_BY_MAC:
+        ensure_valid(validate_mac_addr(search_key))
+        mac_address = normalize_mac_addr(search_key)
+        mac_matches = search_for_mac_address(mac_address)
+
+        if not mac_matches:
+            msg = f"Could not find phone with MAC address '{mac_address}'."
+            raise AsteriskCliError(msg)
+
+        extension = get_ext_from_mac(matches=mac_matches)
+        ensure_valid(validate_extension(extension))
+        extension_matches = search_for_extension(extension)
+
+        if not extension_matches:
+            msg = (
+                f"Found MAC address '{mac_address}', but no configuration "
+                f"for its extension {extension}."
+            )
+            raise AsteriskCliError(msg)
+
+    else:
+        msg = f"Invalid search method: {search_method!r}."
+        raise AsteriskCliError(msg)
+
+    # Validate values read from configuration as well as caller input.
+    ensure_valid(validate_mac_addr(mac_address))
+    mac_address = normalize_mac_addr(mac_address)
+    caller_id = get_caller_id_from_ext(matches=extension_matches)
+
+    return Phone(
+        extension=extension,
+        mac_address=mac_address,
+        caller_id=caller_id,
+    )
+
+
 def register_phone(phone: Phone, voicemail: Voicemail | None = None) -> None:
-    """Orchestrate interactive phone registration workflow.
+    """Register a new phone in every config file and create its own XML.
+
+    This function never prompts. Callers confirm with the operator first.
 
     Args:
         phone: The extension, MAC address, and caller ID to register.
@@ -533,7 +610,9 @@ def register_phone(phone: Phone, voicemail: Voicemail | None = None) -> None:
 
     Raises:
         AsteriskCliError: If any phone or voicemail field is invalid.
-        KeyboardInterrupt: If the user cancels the confirmation prompt.
+        AsteriskServiceError: If the extension or MAC address is already
+            in use, or if provisioning fails. On failure, the config
+            files are rolled back and any new ``.cnf.xml`` is removed.
     """
     _validate_registration(phone, voicemail)
     # Store the MAC in one form so later searches and edits find it.
@@ -541,87 +620,71 @@ def register_phone(phone: Phone, voicemail: Voicemail | None = None) -> None:
         phone, mac_address=normalize_mac_addr(phone.mac_address)
     )
     if search_for_extension(phone.extension):
-        log.error("Extension '%s' is already in use!", phone.extension)
-        return
+        msg = f"Extension {phone.extension} is already in use."
+        raise AsteriskServiceError(msg)
 
     if search_for_mac_address(phone.mac_address):
-        log.error("MAC address '%s' is already in use!", phone.mac_address)
-        return
-
-    print_phone_table(phone, voicemail)
-
-    should_continue: bool = ask(
-        questionary.confirm(
-            message="Are you sure you wish to register this phone?",
-            default=True,
-        ),
-        bool,
-    )
-
-    if not should_continue:
-        log.error("User cancelled interaction.")
-        return
-
+        msg = f"MAC address {phone.mac_address} is already in use."
+        raise AsteriskServiceError(msg)
     _provision_phone(phone, voicemail)
 
 
-def remove_phone(search_method: str, search_key: str) -> None:
-    """Prompt user to search for and delete an existing phone configuration.
-
-    Args:
-        search_method: Method to search ('ext' or 'mac').
-        search_key: Search string value.
-
-    Raises:
-        AsteriskCliError: If search_method is neither 'ext' nor 'mac',
-            or if a MAC/extension cannot be resolved from the search.
-        KeyboardInterrupt: If the user cancels the confirmation prompt.
-    """
-    if search_method == SEARCH_BY_EXTENSION:
-        extension = search_key
-        found = search_for_extension(extension)
-        if not found:
-            msg = f"Could not find phone with extension {extension}."
-            raise AsteriskCliError(msg)
-        mac_address = get_mac_from_ext(matches=found)
-        caller_id = get_caller_id_from_ext(matches=found)
-    elif search_method == SEARCH_BY_MAC:
-        mac_address = normalize_mac_addr(search_key)
-        found = search_for_mac_address(mac_address)
-        if not found:
-            msg = f"Could not find phone with MAC address '{mac_address}'."
-            raise AsteriskCliError(msg)
-        extension = get_ext_from_mac(matches=found)
-        caller_id = get_caller_id_from_ext(
-            matches=search_for_extension(extension)
+def _swap_phone_mac(
+    extension: str, old_mac: str, new_mac: str, created_files: list[Path]
+) -> None:
+    settings: Settings = get_settings()
+    # The caller may have looked the phone up some time ago.
+    # Recheck its identity while holding the lock.
+    current_phone: Phone = resolve_phone(
+        search_method=SEARCH_BY_EXTENSION, search_key=extension
+    )
+    if current_phone.mac_address != old_mac:
+        msg = (
+            f"Extension {extension} no longer belongs to "
+            f"MAC {old_mac}. Search again."
         )
-    else:
-        msg = f"Invalid search method: {search_method}"
-        log.error(msg)
         raise AsteriskCliError(msg)
 
-    phone_model = Phone(
-        extension=extension, mac_address=mac_address, caller_id=caller_id
+    if search_for_mac_address(mac_address=new_mac):
+        msg = "Phone with the provided MAC address already exists."
+        raise AsteriskCliError(msg)
+
+    new_cnf_file: Path = settings.tftpboot / (
+        f"{SEP_PREFIX}{new_mac}{XML_CONFIG_EXTENSION}"
     )
-    print_phone_table(phone_model)
+    # Do not overwrite an existing file or delete it during
+    # cleanup if it was not created by this operation.
+    if new_cnf_file.exists():
+        msg = (
+            f"Replacement configuration {new_cnf_file.name} "
+            "already exists. Resolve it before replacing the phone."
+        )
+        raise AsteriskCliError(msg)
 
-    should_continue: bool = ask(
-        questionary.confirm(
-            message="Are you sure you wish to delete/deregister this phone?",
-            default=False,
-        ),
-        bool,
+    secret: str = _sip_secret_for(mac_address=new_mac)
+
+    # Record the path before generation so a partial new file
+    # is cleaned up if generation fails
+    created_files.append(new_cnf_file)
+    _generate_cnf_xml(extension=extension, mac_address=new_mac, secret=secret)
+
+    for config_file in (settings.sip_conf, settings.extensions_conf):
+        _replace_mac_in_file(
+            file_path=config_file, old_mac=old_mac, new_mac=new_mac
+        )
+
+    _set_sip_secret(
+        sip_conf=settings.sip_conf, mac_address=new_mac, secret=secret
     )
 
-    if not should_continue:
-        log.error("User cancelled interaction.")
-        return
 
-    _deprovision_phone(extension, mac_address)
-
-
-def replace_phone(search_method: str, search_key: str) -> None:
+def replace_phone(phone: Phone, new_mac_address: str) -> None:
     """Move an extension to a new phone by swapping its MAC address.
+
+    This function never prompts. Callers look the phone up with
+    ``resolve_phone`` and confirm with the operator first. The phone's
+    identity is checked again under the config lock, so a change made
+    while the operator was deciding is caught.
 
     Nothing is changed until the new MAC address has been entered and
     checked. The new phone's ``.cnf.xml`` is created and both config files
@@ -632,102 +695,69 @@ def replace_phone(search_method: str, search_key: str) -> None:
     legacy ``mac`` mode.
 
     Args:
-        search_method: Method to search ('ext' or 'mac').
-        search_key: Search string value.
+        phone: The phone being replaced, as returned by ``resolve_phone``.
+        new_mac_address: The replacement phone's MAC address, in any
+            accepted format.
 
     Raises:
-        AsteriskCliError: If no valid search option was selected, the old
-            phone can't be found, or the new MAC address is the same as
-            the current one or ASTERISK_CLI_SIP_SECRET_MODE is invalid.
-        AsteriskServiceError: If the new MAC address is already
-            registered, or if creating the new ``.cnf.xml`` or updating
-            the config files fails. On failure, sip.conf and
-            extensions.conf are rolled back, any new ``.cnf.xml`` is
-            removed, and the old ``.cnf.xml`` is left in place.
-        KeyboardInterrupt: If the user cancels the MAC address prompt.
+        AsteriskCliError: If the extension or either MAC address is
+            invalid, or the new MAC address is the same as the current
+            one. Nothing is changed.
+        AsteriskServiceError: If the extension no longer belongs to the
+            old MAC, the new MAC address is already registered, or
+            creating the new ``.cnf.xml`` or updating the config files
+            fails. On failure, sip.conf and extensions.conf are rolled
+            back, any new ``.cnf.xml`` is removed, and the old
+            ``.cnf.xml`` is left in place.
     """
-    # 1. Find the current phone. Nothing has been changed yet.
-    if search_method == SEARCH_BY_EXTENSION:
-        extension = search_key
-        extension_matches: list[ConfigMatch] = search_for_extension(extension)
-        mac_address = get_mac_from_ext(extension_matches)
-    elif search_method == SEARCH_BY_MAC:
-        mac_address = normalize_mac_addr(search_key)
-        mac_matches: list[ConfigMatch] = search_for_mac_address(mac_address)
-        extension = get_ext_from_mac(mac_matches)
-    else:
-        msg = "No option selected."
-        log.error(msg)
-        raise AsteriskCliError(msg)
+    ensure_valid(validate_extension(phone.extension))
+    ensure_valid(validate_mac_addr(phone.mac_address))
+    ensure_valid(validate_mac_addr(new_mac_address))
 
-    # 2. Ask for the new MAC address. Cancelling here changes nothing.
-    new_mac_address: str = read_mac_addr()
+    old_mac_address = normalize_mac_addr(phone.mac_address)
+    new_mac_address = normalize_mac_addr(new_mac_address)
 
-    # 3. Reject a MAC that is unchanged or already in use.
-    if new_mac_address.upper() == mac_address.upper():
+    if new_mac_address == old_mac_address:
         msg = "New MAC address matches the current one. Nothing to replace."
-        log.error(
-            "New MAC address matches the current one; replacement aborted."
-        )
         raise AsteriskCliError(msg)
-    if search_for_mac_address(new_mac_address):
-        msg = "Phone with the provided MAC address already exists."
-        log.error("Phone with provided MAC address already exists.")
-        raise AsteriskServiceError(msg)
 
-    # 4-5. Create the new .cnf.xml, then swap the MAC in both config files.
-    # The path is recorded before creating the file so a partly written
-    # file is removed too.
-    new_cnf_file: Path = get_settings().tftpboot / (
-        f"{SEP_PREFIX}{new_mac_address}{XML_CONFIG_EXTENSION}"
+    settings = get_settings()
+    old_cnf_file = settings.tftpboot / (
+        f"{SEP_PREFIX}{old_mac_address}{XML_CONFIG_EXTENSION}"
     )
-    created_files: list[Path] = [new_cnf_file]
-    # Random by default; SEP<new MAC> in legacy mode.
-    secret = _sip_secret_for(new_mac_address)
+
+    created_files: list[Path] = []
+
     try:
-        _generate_cnf_xml(
-            extension=extension, mac_address=new_mac_address, secret=secret
-        )
-        with ConfigTransaction(
-            (get_settings().sip_conf, get_settings().extensions_conf)
-        ):
-            for config_file in (
-                get_settings().sip_conf,
-                get_settings().extensions_conf,
-            ):
-                _replace_mac_in_file(
-                    file_path=config_file,
-                    old_mac=mac_address,
-                    new_mac=new_mac_address,
-                )
-            _set_sip_secret(get_settings().sip_conf, new_mac_address, secret)
+        with ConfigTransaction((settings.sip_conf, settings.extensions_conf)):
+            _swap_phone_mac(
+                extension=phone.extension,
+                old_mac=old_mac_address,
+                new_mac=new_mac_address,
+                created_files=created_files,
+            )
     except (OSError, AsteriskCliError) as err:
         _cleanup_created_files(created_files)
-        msg = f"File system error while replacing MAC address: {err}"
+        msg = f"Phone replace failed: {err}"
         log.error(msg)
         raise AsteriskServiceError(msg) from err
+
     log.info(
         "Updated sip.conf and extensions.conf with the new MAC address "
         "and a new SIP secret."
     )
 
-    # 6. Remove the old phone's .cnf.xml. The replacement already works, so
-    # a failure here is only a leftover file, not an error.
-    old_cnf_file: Path = get_settings().tftpboot / (
-        f"{SEP_PREFIX}{mac_address}{XML_CONFIG_EXTENSION}"
-    )
-    if not old_cnf_file.exists():
-        log.warning("No old .cnf.xml file found for the previous phone.")
-    else:
-        try:
-            _remove_cnf_xml(old_cnf_file)
-            log.info("Deleted old .cnf.xml file for the previous phone.")
-        except FileTransactionError as err:
-            log.warning(
-                "Replacement succeeded, but the previous phone configuration "
-                "file %s could not be deleted (%s). Remove it manually.",
-                old_cnf_file,
-                err,
-            )
+    # Configuration changes have committed. Failure to remove the old
+    # XML is reported as a warning, not as a failed replacement.
+    try:
+        _remove_cnf_xml(old_cnf_file)
+    except FileTransactionError as err:
+        log.warning(
+            "Replacement succeeded, but the previous phone configuration "
+            "file %s could not be deleted (%s). Remove it manually "
+            "if it still exists.",
+            old_cnf_file,
+            err,
+        )
 
     log.info("Phone replacement completed successfully.")

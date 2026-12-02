@@ -92,3 +92,79 @@ def test_consumers_do_not_import_configuration_snapshots() -> None:
                     if alias.name in legacy
                 )
     assert offenders == []
+
+
+PACKAGE = (
+    Path(__file__).resolve().parents[2] / "src" / "asterisk_phone_management"
+)
+
+
+def _imported_modules(path: Path) -> set[str]:
+    """List every module a file imports, by absolute name.
+
+    Args:
+        path: The Python file to read.
+
+    Returns:
+        Each ``import x`` name and each ``from x import ...`` module.
+    """
+    modules: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+        if isinstance(node, ast.Import):
+            modules.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            modules.add(node.module)
+    return modules
+
+
+def _offenders(layer: str, forbidden: tuple[str, ...]) -> list[str]:
+    """Find imports in one package layer that it must not depend on.
+
+    Args:
+        layer: The subpackage to check, e.g. ``"services"``.
+        forbidden: Module names, or prefixes ending in ``.``, to refuse.
+
+    Returns:
+        ``file: module`` entries for each forbidden import.
+    """
+    return sorted(
+        f"{path.relative_to(PACKAGE)}: {module}"
+        for path in (PACKAGE / layer).rglob("*.py")
+        for module in _imported_modules(path)
+        if any(
+            module == name.rstrip(".") or module.startswith(name)
+            for name in forbidden
+        )
+    )
+
+
+def test_services_do_not_use_the_terminal() -> None:
+    """Services take values and return or raise; they never prompt or print.
+
+    This keeps every service usable from the web UI and API.
+    """
+    assert (
+        _offenders(
+            "services",
+            (
+                "questionary.",
+                "rich.",
+                "asterisk_phone_management.cli.",
+            ),
+        )
+        == []
+    )
+
+
+def test_core_does_not_depend_on_higher_layers() -> None:
+    """Core is the bottom layer: no services, helpers, CLI, web, or API."""
+    assert (
+        _offenders(
+            "core",
+            tuple(
+                f"asterisk_phone_management.{name}."
+                for name in ("services", "helpers", "cli", "web", "api")
+            ),
+        )
+        == []
+    )

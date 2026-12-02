@@ -2,6 +2,7 @@
 
 import logging
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from pytest_mock import MockerFixture
@@ -69,148 +70,188 @@ def test_handle_search_for_caller_id(mocker: MockerFixture) -> None:
     mock_search.assert_called_once_with("John")
 
 
+HANDLERS = "asterisk_phone_management.cli.handlers"
+PHONE = Phone(
+    extension="1001", mac_address="AABBCCDDEEFF", caller_id='"John" <1001>'
+)
+
+
+@pytest.fixture
+def register_inputs(mocker: MockerFixture) -> None:
+    """Answer the register prompts and hide the summary table."""
+    mocker.patch(f"{HANDLERS}.read_extension", return_value="1001")
+    mocker.patch(f"{HANDLERS}.read_mac_addr", return_value="AABBCCDDEEFF")
+    mocker.patch(f"{HANDLERS}.read_caller_id", return_value='"John" <1001>')
+    mocker.patch(f"{HANDLERS}.print_phone_table")
+
+
+@pytest.mark.usefixtures("register_inputs")
 def test_handle_register_phone_without_voicemail(
     mocker: MockerFixture,
 ) -> None:
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_extension",
-        return_value="1001",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_mac_addr",
-        return_value="AABBCCDDEEFF",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_caller_id",
-        return_value='"John" <1001>',
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.prompt_use_voicemail",
-        return_value=False,
-    )
-    mock_register = mocker.patch(
-        "asterisk_phone_management.cli.handlers.register_phone"
-    )
+    mocker.patch(f"{HANDLERS}.prompt_use_voicemail", return_value=False)
+    mocker.patch(f"{HANDLERS}.ask", return_value=True)
+    mock_register = mocker.patch(f"{HANDLERS}.register_phone")
 
     handle_register_phone()
 
-    expected_phone = Phone(
-        extension="1001", mac_address="AABBCCDDEEFF", caller_id='"John" <1001>'
-    )
-    mock_register.assert_called_once_with(expected_phone, None)
+    mock_register.assert_called_once_with(PHONE, None)
 
 
+@pytest.mark.usefixtures("register_inputs")
 def test_handle_register_phone_with_voicemail(mocker: MockerFixture) -> None:
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_extension",
-        return_value="1001",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_mac_addr",
-        return_value="AABBCCDDEEFF",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_caller_id",
-        return_value='"John" <1001>',
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.prompt_use_voicemail",
-        return_value=True,
-    )
-
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_name",
-        return_value="John Doe",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_email",
-        return_value="john@example.com",
-    )
-
-    mock_register = mocker.patch(
-        "asterisk_phone_management.cli.handlers.register_phone"
-    )
+    mocker.patch(f"{HANDLERS}.prompt_use_voicemail", return_value=True)
+    mocker.patch(f"{HANDLERS}.read_name", return_value="John Doe")
+    mocker.patch(f"{HANDLERS}.read_email", return_value="john@example.com")
+    mocker.patch(f"{HANDLERS}.ask", return_value=True)
+    mock_register = mocker.patch(f"{HANDLERS}.register_phone")
 
     handle_register_phone()
 
-    expected_phone = Phone(
-        extension="1001", mac_address="AABBCCDDEEFF", caller_id='"John" <1001>'
+    mock_register.assert_called_once_with(
+        PHONE, Voicemail(name="John Doe", email="john@example.com")
     )
-    expected_vm = Voicemail(name="John Doe", email="john@example.com")
-
-    mock_register.assert_called_once_with(expected_phone, expected_vm)
 
 
-def test_handle_remove_phone_by_ext(mocker: MockerFixture) -> None:
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.prompt_search_method",
-        return_value="ext",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_extension",
-        return_value="1001",
-    )
-    mock_remove = mocker.patch(
-        "asterisk_phone_management.cli.handlers.remove_phone"
-    )
+@pytest.mark.usefixtures("register_inputs")
+def test_handle_register_phone_declined(mocker: MockerFixture) -> None:
+    """Answering No at the confirmation registers nothing."""
+    mocker.patch(f"{HANDLERS}.prompt_use_voicemail", return_value=False)
+    mocker.patch(f"{HANDLERS}.ask", return_value=False)
+    mock_register = mocker.patch(f"{HANDLERS}.register_phone")
+
+    handle_register_phone()
+
+    mock_register.assert_not_called()
+
+
+@pytest.mark.usefixtures("register_inputs")
+def test_handle_register_phone_ctrl_c(mocker: MockerFixture) -> None:
+    """Ctrl+C at the confirmation cancels without registering."""
+    mocker.patch(f"{HANDLERS}.prompt_use_voicemail", return_value=False)
+    mocker.patch("questionary.confirm").return_value.ask.return_value = None
+    mock_register = mocker.patch(f"{HANDLERS}.register_phone")
+
+    with pytest.raises(KeyboardInterrupt):
+        handle_register_phone()
+
+    mock_register.assert_not_called()
+
+
+@pytest.fixture
+def found_phone(mocker: MockerFixture) -> MagicMock:
+    """Resolve any search to PHONE and hide the summary table.
+
+    Returns:
+        The mock standing in for ``resolve_phone``.
+    """
+    mocker.patch(f"{HANDLERS}.print_phone_table")
+    mock = MagicMock(return_value=PHONE)
+    mocker.patch(f"{HANDLERS}.resolve_phone", mock)
+    return mock
+
+
+@pytest.mark.parametrize(
+    ("method", "reader", "key"),
+    [
+        ("ext", "read_extension", "1001"),
+        ("mac", "read_mac_addr", "AABBCCDDEEFF"),
+    ],
+)
+def test_handle_remove_phone(
+    mocker: MockerFixture,
+    found_phone: MagicMock,
+    method: str,
+    reader: str,
+    key: str,
+) -> None:
+    """The phone is looked up, confirmed, then removed."""
+    mocker.patch(f"{HANDLERS}.prompt_search_method", return_value=method)
+    mocker.patch(f"{HANDLERS}.{reader}", return_value=key)
+    mocker.patch(f"{HANDLERS}.ask", return_value=True)
+    mock_remove = mocker.patch(f"{HANDLERS}.remove_phone")
 
     handle_remove_phone()
 
-    mock_remove.assert_called_once_with("ext", "1001")
+    found_phone.assert_called_once_with(method, key)
+    mock_remove.assert_called_once_with(PHONE)
 
 
-def test_handle_remove_phone_by_mac(mocker: MockerFixture) -> None:
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.prompt_search_method",
-        return_value="mac",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_mac_addr",
-        return_value="AABBCCDDEEFF",
-    )
-
-    mock_remove = mocker.patch(
-        "asterisk_phone_management.cli.handlers.remove_phone"
-    )
+@pytest.mark.usefixtures("found_phone")
+def test_handle_remove_phone_declined(mocker: MockerFixture) -> None:
+    """Answering No removes nothing."""
+    mocker.patch(f"{HANDLERS}.prompt_search_method", return_value="ext")
+    mocker.patch(f"{HANDLERS}.read_extension", return_value="1001")
+    mocker.patch(f"{HANDLERS}.ask", return_value=False)
+    mock_remove = mocker.patch(f"{HANDLERS}.remove_phone")
 
     handle_remove_phone()
-    mock_remove.assert_called_once_with("mac", "AABBCCDDEEFF")
+
+    mock_remove.assert_not_called()
 
 
-def test_handle_replace_phone_by_ext(mocker: MockerFixture) -> None:
+def test_handle_remove_phone_not_found(mocker: MockerFixture) -> None:
+    """A failed lookup stops before the confirmation prompt."""
+    mocker.patch(f"{HANDLERS}.prompt_search_method", return_value="ext")
+    mocker.patch(f"{HANDLERS}.read_extension", return_value="9999")
     mocker.patch(
-        "asterisk_phone_management.cli.handlers.prompt_search_method",
-        return_value="ext",
+        f"{HANDLERS}.resolve_phone",
+        side_effect=AsteriskCliError("Could not find phone"),
     )
+    mock_ask = mocker.patch(f"{HANDLERS}.ask")
+    mock_remove = mocker.patch(f"{HANDLERS}.remove_phone")
+
+    with pytest.raises(AsteriskCliError, match="Could not find phone"):
+        handle_remove_phone()
+
+    mock_ask.assert_not_called()
+    mock_remove.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("method", "reader", "key"),
+    [
+        ("ext", "read_extension", "1001"),
+        ("mac", "read_mac_addr", "AABBCCDDEEFF"),
+    ],
+)
+def test_handle_replace_phone(
+    mocker: MockerFixture,
+    found_phone: MagicMock,
+    method: str,
+    reader: str,
+    key: str,
+) -> None:
+    """The phone is looked up, the new MAC read and confirmed, then swapped."""
+    mocker.patch(f"{HANDLERS}.prompt_search_method", return_value=method)
+    mocker.patch(f"{HANDLERS}.read_extension", return_value="1001")
     mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_extension",
-        return_value="1001",
+        f"{HANDLERS}.read_mac_addr",
+        side_effect=[key, "112233445566"]
+        if reader == "read_mac_addr"
+        else ["112233445566"],
     )
-    mock_replace = mocker.patch(
-        "asterisk_phone_management.cli.handlers.replace_phone"
-    )
+    mocker.patch(f"{HANDLERS}.ask", return_value=True)
+    mock_replace = mocker.patch(f"{HANDLERS}.replace_phone")
 
     handle_replace_phone()
 
-    mock_replace.assert_called_once_with("ext", "1001")
+    found_phone.assert_called_once_with(method, key)
+    mock_replace.assert_called_once_with(PHONE, "112233445566")
 
 
-def test_handle_replace_phone_by_mac(mocker: MockerFixture) -> None:
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.prompt_search_method",
-        return_value="mac",
-    )
-    mocker.patch(
-        "asterisk_phone_management.cli.handlers.read_mac_addr",
-        return_value="AABBCCDDEEFF",
-    )
-    mock_replace = mocker.patch(
-        "asterisk_phone_management.cli.handlers.replace_phone"
-    )
+@pytest.mark.usefixtures("found_phone")
+def test_handle_replace_phone_declined(mocker: MockerFixture) -> None:
+    """Answering No replaces nothing."""
+    mocker.patch(f"{HANDLERS}.prompt_search_method", return_value="ext")
+    mocker.patch(f"{HANDLERS}.read_extension", return_value="1001")
+    mocker.patch(f"{HANDLERS}.read_mac_addr", return_value="112233445566")
+    mocker.patch(f"{HANDLERS}.ask", return_value=False)
+    mock_replace = mocker.patch(f"{HANDLERS}.replace_phone")
 
     handle_replace_phone()
 
-    mock_replace.assert_called_once_with("mac", "AABBCCDDEEFF")
+    mock_replace.assert_not_called()
 
 
 def test_handle_reset_vm_password(mocker: MockerFixture) -> None:
@@ -361,7 +402,6 @@ def test_handle_edit_caller_id_multiple_matches_prompts(
     mock_prompt.assert_called_once()
 
 
-HANDLERS = "asterisk_phone_management.cli.handlers"
 FORWARDING_USER = CallForwardingDefinition(
     name="Buzz Lightyear", extension="1001", forwarding_number="15555550100"
 )

@@ -22,8 +22,8 @@ from asterisk_phone_management.core.validators import (
     ensure_valid,
     validate_extension,
 )
-from asterisk_phone_management.helpers import get_mac_from_ext
 from asterisk_phone_management.schemas.models import ActiveCall
+from asterisk_phone_management.services.lookup import get_mac_from_ext
 from asterisk_phone_management.services.search import (
     ConfigMatch,
     search_for_extension,
