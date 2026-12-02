@@ -15,6 +15,6 @@ _NAV_LINKS: tuple[tuple[str, str], ...] = (
 
 
 def menu() -> None:
-    """Renders the primary navigation links."""
+    """Render the primary navigation links."""
     for label, target in _NAV_LINKS:
         ui.link(label, target).classes(LINK_CLASSES)

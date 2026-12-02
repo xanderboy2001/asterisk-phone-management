@@ -20,6 +20,7 @@ from asterisk_phone_management.core.files import (
 
 
 def test_copy_file_safe_success(tmp_path: Path) -> None:
+    """Verify copy file safe success."""
     src = tmp_path / "asterisk_phone_management.txt"
     dst = tmp_path / "dst.txt"
     src.write_text("test content", encoding="utf-8")
@@ -31,7 +32,7 @@ def test_copy_file_safe_success(tmp_path: Path) -> None:
 
 
 def test_copy_file_safe_missing_source(tmp_path: Path) -> None:
-    """A missing source is named; the TFTP directory isn't blamed."""
+    """Verify a missing source is named; the TFTP directory isn't blamed."""
     src = tmp_path / "missing.txt"
 
     with pytest.raises(AsteriskCliError) as excinfo:
@@ -43,6 +44,7 @@ def test_copy_file_safe_missing_source(tmp_path: Path) -> None:
 
 
 def test_copy_file_safe_missing_destination_directory(tmp_path: Path) -> None:
+    """Verify copy file safe missing destination directory."""
     src = tmp_path / "src.txt"
     src.write_text("data", encoding="utf-8")
     dst = tmp_path / "no-such-dir" / "dst.txt"
@@ -55,6 +57,7 @@ def test_copy_file_safe_missing_destination_directory(tmp_path: Path) -> None:
 
 
 def test_copy_file_safe_same_file(tmp_path: Path) -> None:
+    """Verify copy file safe same file."""
     src = tmp_path / "same.txt"
     src.write_text("test content", encoding="utf-8")
 
@@ -67,6 +70,7 @@ def test_copy_file_safe_same_file(tmp_path: Path) -> None:
 def test_copy_file_safe_permission_error(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    """Verify copy file safe permission error."""
     src = tmp_path / "asterisk_phone_management.txt"
     dst = tmp_path / "dst.txt"
     src.write_text("test_content", encoding="utf-8")
@@ -84,6 +88,7 @@ def test_copy_file_safe_permission_error(
 def test_copy_file_safe_os_error(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    """Verify copy file safe os error."""
     src = tmp_path / "asterisk_phone_management.txt"
     dst = tmp_path / "dst.txt"
     src.write_text("test_content", encoding="utf-8")
@@ -99,6 +104,7 @@ def test_copy_file_safe_os_error(
 def test_backup_config_file_success(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
+    """Verify backup config file success."""
     sip_conf = mock_asterisk_env["sip_conf"]
     backup_dir = mock_asterisk_env["backup_dir"]
 
@@ -112,6 +118,7 @@ def test_backup_config_file_success(
 def test_backup_config_file_permission_error(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    """Verify backup config file permission error."""
     config_file = tmp_path / "sip.conf"
     config_file.write_text("data", encoding="utf-8")
     mocker.patch.object(
@@ -137,7 +144,7 @@ def _temp_files(directory: Path) -> list[Path]:
 
 
 def test_atomic_write_text_replaces_contents(tmp_path: Path) -> None:
-    """The file ends up with exactly the new contents."""
+    """Verify the file ends up with exactly the new contents."""
     target = tmp_path / "sip.conf"
     target.write_text("old\n", encoding="utf-8")
 
@@ -147,7 +154,7 @@ def test_atomic_write_text_replaces_contents(tmp_path: Path) -> None:
 
 
 def test_atomic_write_text_keeps_permissions(tmp_path: Path) -> None:
-    """The replaced file keeps the original file's mode."""
+    """Verify the replaced file keeps the original file's mode."""
     target = tmp_path / "sip.conf"
     target.write_text("old\n", encoding="utf-8")
     target.chmod(0o640)
@@ -158,7 +165,7 @@ def test_atomic_write_text_keeps_permissions(tmp_path: Path) -> None:
 
 
 def test_atomic_write_text_keeps_owner(tmp_path: Path) -> None:
-    """The replaced file keeps the original file's owner and group."""
+    """Verify the replaced file keeps the original file's owner and group."""
     target = tmp_path / "sip.conf"
     target.write_text("old\n", encoding="utf-8")
     before = target.stat()
@@ -170,7 +177,7 @@ def test_atomic_write_text_keeps_owner(tmp_path: Path) -> None:
 
 
 def test_atomic_write_text_leaves_no_temp_file(tmp_path: Path) -> None:
-    """A successful write cleans up after itself."""
+    """Verify a successful write cleans up after itself."""
     target = tmp_path / "sip.conf"
     target.write_text("old\n", encoding="utf-8")
 
@@ -182,7 +189,7 @@ def test_atomic_write_text_leaves_no_temp_file(tmp_path: Path) -> None:
 def test_atomic_write_text_failed_rename_keeps_original(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    """A failed rename leaves the original and no temp file."""
+    """Verify a failed rename leaves the original and no temp file."""
     target = tmp_path / "sip.conf"
     target.write_text("old\n", encoding="utf-8")
     mocker.patch.object(Path, "replace", side_effect=OSError("disk full"))
@@ -197,7 +204,7 @@ def test_atomic_write_text_failed_rename_keeps_original(
 def test_atomic_write_text_failed_write_keeps_original(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    """A failed flush to disk leaves the original and no temp file."""
+    """Verify a failed flush to disk leaves the original and no temp file."""
     target = tmp_path / "sip.conf"
     target.write_text("old\n", encoding="utf-8")
     mocker.patch(
@@ -215,7 +222,7 @@ def test_atomic_write_text_failed_write_keeps_original(
 def test_atomic_write_text_failed_chown_keeps_original(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    """If the owner can't be copied, nothing is replaced."""
+    """Verify that if the owner can't be copied, nothing is replaced."""
     target = tmp_path / "sip.conf"
     target.write_text("old\n", encoding="utf-8")
     mocker.patch(
@@ -268,6 +275,15 @@ def test_atomic_write_text_readers_never_see_partial_file(
     real_replace = Path.replace
 
     def _check_then_replace(self: Path, other: Path) -> Path:
+        """Record the target contents, then perform the real replace.
+
+        Args:
+            self: The file whose text will be replaced.
+            other: The new file.
+
+        Returns:
+            The path returned by the real ``Path.replace``.
+        """
         seen.append(target.read_text(encoding="utf-8"))
         return real_replace(self, other)
 
@@ -309,7 +325,7 @@ def open_umask() -> Generator[None]:
 
 @pytest.mark.usefixtures("open_umask")
 def test_backup_is_owner_only(tmp_path: Path) -> None:
-    """A new backup and its directory are readable only by the owner."""
+    """Verify a new backup and its directory are readable only by the owner."""
     conf = tmp_path / "voicemail.conf"
     conf.write_bytes(b"1001 => 1234,John\n")
     conf.chmod(0o640)
@@ -323,7 +339,7 @@ def test_backup_is_owner_only(tmp_path: Path) -> None:
 
 @pytest.mark.usefixtures("open_umask")
 def test_backup_tightens_existing_directory(tmp_path: Path) -> None:
-    """An existing world-readable backup directory is restricted."""
+    """Verify an existing world-readable backup directory is restricted."""
     backup_dir = tmp_path / "backup"
     backup_dir.mkdir()
     backup_dir.chmod(0o755)
@@ -352,7 +368,7 @@ def test_backup_name_includes_microseconds(tmp_path: Path) -> None:
 def test_backup_never_overwrites(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    """If a backup name is already taken, the old backup is kept."""
+    """Verify that if a backup name is already taken, the old backup is kept."""
     conf = tmp_path / "sip.conf"
     conf.write_text("new\n", encoding="utf-8")
     fixed = datetime(2026, 1, 1, 12, 0, 0, 123456, tzinfo=UTC)
@@ -368,7 +384,7 @@ def test_backup_never_overwrites(
 
 
 def test_backup_missing_source_leaves_nothing(tmp_path: Path) -> None:
-    """A missing source raises and leaves no empty backup behind."""
+    """Verify a missing source raises and leaves no empty backup behind."""
     with pytest.raises(AsteriskCliError, match="file not found"):
         backup_config_file(tmp_path / "missing.conf")
 
@@ -378,7 +394,7 @@ def test_backup_missing_source_leaves_nothing(tmp_path: Path) -> None:
 def test_backup_failed_copy_leaves_nothing(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    """A copy that fails partway removes the partial backup."""
+    """Verify a copy that fails partway removes the partial backup."""
     conf = tmp_path / "sip.conf"
     conf.write_text("x\n", encoding="utf-8")
     mocker.patch.object(

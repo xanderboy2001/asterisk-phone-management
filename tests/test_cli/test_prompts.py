@@ -24,6 +24,7 @@ from asterisk_phone_management.schemas.models import ConfigMatch
 
 
 def test_read_extension_success(mocker: MockerFixture) -> None:
+    """Verify read extension success."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = "1234"
 
@@ -31,6 +32,7 @@ def test_read_extension_success(mocker: MockerFixture) -> None:
 
 
 def test_read_extension_cancelled(mocker: MockerFixture) -> None:
+    """Verify read extension cancelled."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = None
 
@@ -39,6 +41,7 @@ def test_read_extension_cancelled(mocker: MockerFixture) -> None:
 
 
 def test_read_mac_addr_normalization(mocker: MockerFixture) -> None:
+    """Verify read mac addr normalization."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = "aa:bb:cc:dd:ee:ff"
 
@@ -46,6 +49,7 @@ def test_read_mac_addr_normalization(mocker: MockerFixture) -> None:
 
 
 def test_read_mac_addr_cancelled(mocker: MockerFixture) -> None:
+    """Verify read mac addr cancelled."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = None
     with pytest.raises(KeyboardInterrupt, match="Prompt cancelled by user"):
@@ -53,6 +57,7 @@ def test_read_mac_addr_cancelled(mocker: MockerFixture) -> None:
 
 
 def test_read_caller_id_formatting(mocker: MockerFixture) -> None:
+    """Verify read caller id formatting."""
     mock_text = mocker.patch("questionary.text")
 
     mock_text.return_value.ask.return_value = '"John Doe"'
@@ -63,6 +68,7 @@ def test_read_caller_id_formatting(mocker: MockerFixture) -> None:
 
 
 def test_read_caller_id_cancelled(mocker: MockerFixture) -> None:
+    """Verify read caller id cancelled."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = None
 
@@ -71,12 +77,14 @@ def test_read_caller_id_cancelled(mocker: MockerFixture) -> None:
 
 
 def test_read_name_success(mocker: MockerFixture) -> None:
+    """Verify read name success."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = "  Jane Doe  "
     assert read_name() == "Jane Doe"
 
 
 def test_read_name_cancelled(mocker: MockerFixture) -> None:
+    """Verify read name cancelled."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = None
 
@@ -85,12 +93,14 @@ def test_read_name_cancelled(mocker: MockerFixture) -> None:
 
 
 def test_read_email_success(mocker: MockerFixture) -> None:
+    """Verify read email success."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = "  jane@example.com  "
     assert read_email() == "jane@example.com"
 
 
 def test_read_email_cancelled(mocker: MockerFixture) -> None:
+    """Verify read email cancelled."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = None
 
@@ -99,6 +109,7 @@ def test_read_email_cancelled(mocker: MockerFixture) -> None:
 
 
 def test_read_new_password_success(mocker: MockerFixture) -> None:
+    """Verify read new password success."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = "1234"
 
@@ -106,6 +117,7 @@ def test_read_new_password_success(mocker: MockerFixture) -> None:
 
 
 def test_read_new_password_empty_raises_error(mocker: MockerFixture) -> None:
+    """Verify read new password empty raises error."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = ""
 
@@ -114,6 +126,7 @@ def test_read_new_password_empty_raises_error(mocker: MockerFixture) -> None:
 
 
 def test_read_search_query(mocker: MockerFixture) -> None:
+    """Verify read search query."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = "test"
 
@@ -121,6 +134,7 @@ def test_read_search_query(mocker: MockerFixture) -> None:
 
 
 def test_read_search_query_empty_raises_error(mocker: MockerFixture) -> None:
+    """Verify read search query empty raises error."""
     mock_text = mocker.patch("questionary.text")
     mock_text.return_value.ask.return_value = ""
 
@@ -129,6 +143,7 @@ def test_read_search_query_empty_raises_error(mocker: MockerFixture) -> None:
 
 
 def test_prompt_search_method_success(mocker: MockerFixture) -> None:
+    """Verify prompt search method success."""
     mock_select = mocker.patch("questionary.select")
     mock_select.return_value.ask.return_value = "ext"
 
@@ -136,6 +151,7 @@ def test_prompt_search_method_success(mocker: MockerFixture) -> None:
 
 
 def test_prompt_search_method_cancelled(mocker: MockerFixture) -> None:
+    """Verify prompt search method cancelled."""
     mock_select = mocker.patch("questionary.select")
     mock_select.return_value.ask.return_value = None
 
@@ -144,6 +160,7 @@ def test_prompt_search_method_cancelled(mocker: MockerFixture) -> None:
 
 
 def test_prompt_use_voicemail_bool(mocker: MockerFixture) -> None:
+    """Verify prompt use voicemail bool."""
     mock_confirm = mocker.patch("questionary.confirm")
     mock_confirm.return_value.ask.return_value = True
 
@@ -151,6 +168,7 @@ def test_prompt_use_voicemail_bool(mocker: MockerFixture) -> None:
 
 
 def test_prompt_use_voicemail_cancelled(mocker: MockerFixture) -> None:
+    """Verify prompt use voicemail cancelled."""
     mock_confirm = mocker.patch("questionary.confirm")
     mock_confirm.return_value.ask.side_effect = KeyboardInterrupt
     with pytest.raises(KeyboardInterrupt):
@@ -271,14 +289,14 @@ def test_prompt_select_caller_id_specific_cancelled(
 
 
 def test_ask_returns_typed_answer(mocker: MockerFixture) -> None:
-    """An answer of the expected type is returned unchanged."""
+    """Verify an answer of the expected type is returned unchanged."""
     question = mocker.MagicMock()
     question.ask.return_value = "1234"
     assert ask(question, str) == "1234"
 
 
 def test_ask_cancel_raises_keyboard_interrupt(mocker: MockerFixture) -> None:
-    """A cancelled prompt (None) raises KeyboardInterrupt."""
+    """Verify a cancelled prompt (None) raises KeyboardInterrupt."""
     question = mocker.MagicMock()
     question.ask.return_value = None
     with pytest.raises(KeyboardInterrupt, match="Prompt cancelled by user"):
@@ -286,7 +304,7 @@ def test_ask_cancel_raises_keyboard_interrupt(mocker: MockerFixture) -> None:
 
 
 def test_ask_wrong_type_raises(mocker: MockerFixture) -> None:
-    """An answer of the wrong type raises AsteriskCliError."""
+    """Verify an answer of the wrong type raises AsteriskCliError."""
     question = mocker.MagicMock()
     question.ask.return_value = 42
     with pytest.raises(AsteriskCliError, match="Unexpected answer type: int"):

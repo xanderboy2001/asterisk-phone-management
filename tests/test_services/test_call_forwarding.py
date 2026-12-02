@@ -37,7 +37,7 @@ def gateway(monkeypatch: pytest.MonkeyPatch) -> str:
 
 
 def test_enable_rejects_unexpected_dialplan_format() -> None:
-    """A line without Dial(...,...) is reported, not a raw ValueError."""
+    """Verify a line without Dial(...,...) is reported, not a raw ValueError."""
     with pytest.raises(AsteriskServiceError, match="Unexpected dialplan"):
         call_forwarding._enable_forwarding_text(
             f"exten => 1001,1,Hangup;{FORWARD}", USER
@@ -45,7 +45,7 @@ def test_enable_rejects_unexpected_dialplan_format() -> None:
 
 
 def test_write_config_update_rejects_missing_line(tmp_path: Path) -> None:
-    """A line number past the end of the file isn't an IndexError."""
+    """Verify a line number past the end of the file isn't an IndexError."""
     conf = tmp_path / "extensions.conf"
     conf.write_text("[default]\n", encoding="utf-8")
     match = ConfigMatch(file_path=conf, line_number=5, matched_text="x")
@@ -57,7 +57,7 @@ def test_write_config_update_rejects_missing_line(tmp_path: Path) -> None:
 def test_toggle_wraps_os_errors(
     mock_asterisk_env: dict[str, Path], mocker: MockerFixture
 ) -> None:
-    """A read/write failure becomes FileTransactionError, rolled back."""
+    """Verify a read/write failure becomes FileTransactionError, rolled back."""
     ext_conf = mock_asterisk_env["ext_conf"]
     ext_conf.write_text(f"[default]\n{DISABLED_LINE}\n", encoding="utf-8")
     before = ext_conf.read_text(encoding="utf-8")
@@ -104,7 +104,7 @@ def test_custom_gateway_is_used(
     mocker: MockerFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The gateway comes from the setting, not a hard-coded name."""
+    """Verify the gateway comes from the setting, not a hard-coded name."""
     monkeypatch.setenv("ASTERISK_CLI_FORWARDING_GATEWAY", "test_gw")
     get_settings.cache_clear()
     forward = "&SIP/15555550100@test_gw"
@@ -130,7 +130,7 @@ def test_custom_gateway_is_used(
 def test_unset_gateway_is_refused(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
-    """Without a gateway, forwarding stops with a message naming the setting."""
+    """Verify behavior without a gateway, forwarding stops with a message naming the setting."""
     monkeypatch.setenv("ASTERISK_CLI_FORWARDING_GATEWAY", value)
     get_settings.cache_clear()
 
@@ -160,7 +160,7 @@ def test_gateway_whitespace_is_stripped(
 def test_unsafe_gateway_is_refused(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
-    """Characters that could break the Dial() line are rejected."""
+    """Verify characters that could break the Dial() line are rejected."""
     monkeypatch.setenv("ASTERISK_CLI_FORWARDING_GATEWAY", value)
     get_settings.cache_clear()
 
@@ -173,7 +173,7 @@ def test_unset_gateway_changes_nothing(
     mocker: MockerFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A missing setting fails before extensions.conf is touched."""
+    """Verify a missing setting fails before extensions.conf is touched."""
     monkeypatch.setenv("ASTERISK_CLI_FORWARDING_GATEWAY", "")
     get_settings.cache_clear()
     ext_conf = mock_asterisk_env["ext_conf"]
@@ -196,7 +196,7 @@ def test_unset_gateway_changes_nothing(
 def test_mismatched_gateway_is_reported(
     mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A gateway that isn't in the line is an error, not 'enabled'."""
+    """Verify a gateway that isn't in the line is an error, not 'enabled'."""
     monkeypatch.setenv("ASTERISK_CLI_FORWARDING_GATEWAY", "other_gw")
     get_settings.cache_clear()
     mocker.patch.object(
@@ -223,7 +223,7 @@ def test_mismatched_gateway_is_reported(
 def test_forwarding_enabled_reads_state(
     mocker: MockerFixture, line: str, expected: bool
 ) -> None:
-    """Both states are read correctly with the configured gateway."""
+    """Verify both states are read correctly with the configured gateway."""
     mocker.patch.object(
         call_forwarding,
         "get_call_forwarding_config",

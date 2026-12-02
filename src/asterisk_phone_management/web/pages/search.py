@@ -80,6 +80,12 @@ def _run_search(search_val: str, method: SearchMethod) -> list[ConfigMatch]:
 def _render_results(
     results_container: ui.column, matches: list[ConfigMatch]
 ) -> None:
+    """Render search matches in the results container.
+
+    Args:
+        results_container: Container that receives the rendered results.
+        matches: Configuration matches to render.
+    """
     with results_container:
         if not matches:
             ui.label("No matches found.").classes(ERROR_TEXT_CLASSES)

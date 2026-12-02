@@ -19,7 +19,7 @@ PROJECT = Path(__file__).resolve().parents[2]
 
 
 def test_factory_builds_independent_apps(mocker: MockerFixture) -> None:
-    """Each explicit call builds an app and mounts its UI once."""
+    """Verify each explicit call builds an app and mounts its UI once."""
     mount = mocker.patch(f"{APP_MODULE}.mount_ui")
     first = create_app()
     second = create_app()
@@ -43,7 +43,7 @@ def test_logging_is_configured_at_startup(mocker: MockerFixture) -> None:
 def test_bad_auth_fails_before_mounting(
     monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
 ) -> None:
-    """Invalid security settings fail before any UI registration."""
+    """Verify invalid security settings fail before any UI registration."""
     monkeypatch.setenv("ASTERISK_CLI_WEB_AUTH", "invalid")
     get_settings.cache_clear()
     mount = mocker.patch(f"{APP_MODULE}.mount_ui")
@@ -53,7 +53,7 @@ def test_bad_auth_fails_before_mounting(
 
 
 def test_configured_entrypoint_loads_as_factory(mocker: MockerFixture) -> None:
-    """The configured import target is a callable app factory."""
+    """Verify the configured import target is a callable app factory."""
     data = tomllib.loads((PROJECT / "pyproject.toml").read_text("utf-8"))
     entrypoint = data["tool"]["fastapi"]["entrypoint"]
     module_name, name = entrypoint.split(":")

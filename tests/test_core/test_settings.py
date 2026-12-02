@@ -33,6 +33,7 @@ def clean_settings_environment(
 
 
 def test_defaults_and_derived_paths() -> None:
+    """Verify defaults and derived paths."""
     settings = Settings(_env_file=None)
 
     assert settings.etc_asterisk == Path("/etc/asterisk")
@@ -65,6 +66,7 @@ def test_directory_overrides_update_derived_paths(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    """Verify directory overrides update derived paths."""
     etc = tmp_path / "custom-etc"
     tftp = tmp_path / "custom-tftp"
 
@@ -86,6 +88,7 @@ def test_explicit_lock_override_wins(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    """Verify explicit lock override wins."""
     lock = tmp_path / "custom.lock"
     monkeypatch.setenv("ASTERISK_CLI_LOCK_FILE", str(lock))
 
@@ -95,6 +98,7 @@ def test_explicit_lock_override_wins(
 def test_dotenv_is_loaded_without_mutating_environment(
     tmp_path: Path,
 ) -> None:
+    """Verify dotenv is loaded without mutating environment."""
     (tmp_path / ".env").write_text(
         "ASTERISK_CLI_FORWARDING_GATEWAY=from_dotenv\n",
         encoding="utf-8",
@@ -109,6 +113,7 @@ def test_environment_overrides_dotenv(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    """Verify environment overrides dotenv."""
     (tmp_path / ".env").write_text(
         "ASTERISK_CLI_FORWARDING_GATEWAY=from_dotenv\n",
         encoding="utf-8",
@@ -122,6 +127,7 @@ def test_environment_overrides_dotenv(
 
 
 def test_dotenv_can_be_disabled(tmp_path: Path) -> None:
+    """Verify dotenv can be disabled."""
     (tmp_path / ".env").write_text(
         "ASTERISK_CLI_FORWARDING_GATEWAY=from_dotenv\n",
         encoding="utf-8",
@@ -131,6 +137,7 @@ def test_dotenv_can_be_disabled(tmp_path: Path) -> None:
 
 
 def test_unrelated_dotenv_keys_are_ignored(tmp_path: Path) -> None:
+    """Verify unrelated dotenv keys are ignored."""
     (tmp_path / ".env").write_text(
         "UNRELATED_TOOL_OPTION=value\n",
         encoding="utf-8",
@@ -142,6 +149,7 @@ def test_unrelated_dotenv_keys_are_ignored(tmp_path: Path) -> None:
 def test_settings_are_cached_until_explicitly_cleared(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Verify settings are cached until explicitly cleared."""
     monkeypatch.setenv(
         "ASTERISK_CLI_FORWARDING_GATEWAY",
         "first",
@@ -167,6 +175,7 @@ def test_supported_sip_modes(
     monkeypatch: pytest.MonkeyPatch,
     mode: str,
 ) -> None:
+    """Verify supported sip modes."""
     monkeypatch.setenv("ASTERISK_CLI_SIP_SECRET_MODE", mode)
 
     assert Settings(_env_file=None).sip_secret_mode == mode.strip().lower()
@@ -176,6 +185,7 @@ def test_supported_sip_modes(
 def test_invalid_sip_mode_is_rejected(
     monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
+    """Verify invalid sip mode is rejected."""
     monkeypatch.setenv("ASTERISK_CLI_SIP_SECRET_MODE", mode)
 
     with pytest.raises(ValidationError):
@@ -185,6 +195,7 @@ def test_invalid_sip_mode_is_rejected(
 def test_passwords_are_masked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Verify passwords are masked."""
     monkeypatch.setenv(
         "ASTERISK_CLI_PHONE_SSH_PASS",
         "ssh-secret-sentinel",
@@ -214,6 +225,7 @@ def test_missing_production_paths_do_not_prevent_settings_creation(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    """Verify missing production paths do not prevent settings creation."""
     missing = tmp_path / "not-created"
     monkeypatch.setenv("ASTERISK_CLI_ETC", str(missing))
 

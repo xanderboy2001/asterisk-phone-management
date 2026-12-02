@@ -10,6 +10,14 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 
 def _path_to_str(value: str | Path) -> str:
+    """Convert a path-like response value to a string.
+
+    Args:
+        value: The path or sting to convert.
+
+    Returns:
+        The value as a string.
+    """
     return str(value)
 
 

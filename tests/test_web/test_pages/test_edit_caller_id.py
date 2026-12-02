@@ -99,7 +99,7 @@ async def _update(user: User, caller_id: str) -> None:
 
 
 async def test_edit_caller_id_page_shows_heading(user: User) -> None:
-    """The page renders its heading and extension input."""
+    """Verify the page renders its heading and extension input."""
     await user.open("/edit-caller-id")
     await user.should_see("Edit Caller ID")
     await user.should_see("Enter an Extension")
@@ -108,7 +108,7 @@ async def test_edit_caller_id_page_shows_heading(user: User) -> None:
 async def test_edit_caller_id_search_without_extension_warns(
     user: User,
 ) -> None:
-    """Searching with only whitespace shows a warning instead of searching."""
+    """Verify searching with only whitespace shows a warning instead of searching."""
     await user.open("/edit-caller-id")
     user.find("Enter an Extension").type("   ")
     user.find(ui.button).click()
@@ -117,7 +117,7 @@ async def test_edit_caller_id_search_without_extension_warns(
 
 @pytest.mark.usefixtures("fake_search")
 async def test_search_shows_matches_and_update_area(user: User) -> None:
-    """A search lists each caller ID line and shows update controls."""
+    """Verify a search lists each caller ID line and shows update controls."""
     await _search(user, "1001")
     await user.should_see("sip.conf:6")
     await user.should_see("sip.conf:14")
@@ -126,6 +126,7 @@ async def test_search_shows_matches_and_update_area(user: User) -> None:
 
 @pytest.mark.usefixtures("fake_search")
 async def test_search_without_matches(user: User) -> None:
+    """Verify search without matches."""
     await _search(user, "9999")
     await user.should_see("No matches found.")
     await user.should_not_see("Update Selected")
@@ -135,7 +136,7 @@ async def test_search_without_matches(user: User) -> None:
 async def test_update_sends_all_selected_matches(
     user: User, mock_edit: MagicMock
 ) -> None:
-    """With every box ticked, every match is updated."""
+    """Verify behavior with every box ticked, every match is updated."""
     await _search(user, "1001")
     await _update(user, '"New Name" <1001>')
     await user.should_see("Successfully set caller ID of 2 entries")
@@ -160,7 +161,7 @@ async def test_unchecked_match_is_not_updated(
 async def test_unchecking_everything_blocks_update(
     user: User, mock_edit: MagicMock
 ) -> None:
-    """With nothing ticked, the update is refused."""
+    """Verify behavior with nothing ticked, the update is refused."""
     await _search(user, "1001")
     await user.should_see(marker="select-0")
     user.find(marker="select-0").click()
@@ -175,7 +176,7 @@ async def test_unchecking_everything_blocks_update(
 async def test_new_search_resets_selection(
     user: User, mock_edit: MagicMock
 ) -> None:
-    """Searching again re-ticks every result."""
+    """Verify searching again re-ticks every result."""
     await _search(user, "1001")
     await user.should_see(marker="select-0")
     user.find(marker="select-0").click()
@@ -200,7 +201,7 @@ async def test_update_uses_searched_extension(
 async def test_users_do_not_share_results(
     create_user: Callable[[], User], mock_edit: MagicMock
 ) -> None:
-    """One user's search never changes another user's results (F-10)."""
+    """Verify one user's search never changes another user's results (F-10)."""
     alice = create_user()
     bob = create_user()
 
@@ -220,7 +221,7 @@ async def test_users_do_not_share_results(
 async def test_unexpected_error_is_reported(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An unexpected error while saving shows a generic message."""
+    """Verify an unexpected error while saving shows a generic message."""
     for module in _page_modules():
         monkeypatch.setattr(
             module,
@@ -239,7 +240,7 @@ async def test_unexpected_error_is_reported(
 
 @pytest.mark.usefixtures("fake_search", "mock_edit")
 async def test_update_reloads_sip(user: User, mock_reload: MagicMock) -> None:
-    """A successful caller ID change reloads SIP (F-17)."""
+    """Verify a successful caller ID change reloads SIP (F-17)."""
     await _search(user, "1001")
     await _update(user, '"New Name" <1001>')
     await user.should_see("Asterisk reloaded the SIP configuration.")
@@ -252,7 +253,7 @@ async def test_update_reloads_sip(user: User, mock_reload: MagicMock) -> None:
 async def test_failed_update_does_not_reload(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """A failed caller ID change doesn't reload Asterisk."""
+    """Verify a failed caller ID change doesn't reload Asterisk."""
     for module in _page_modules():
         monkeypatch.setattr(
             module,

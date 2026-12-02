@@ -29,6 +29,14 @@ def installed(mocker: MockerFixture) -> set[str]:
     commands = {"nvim", "vim", "nano", "code", SPACED_EDITOR}
 
     def _which(cmd: str) -> str | None:
+        """Resolve a command against the fake set of installed programs.
+
+        Args:
+            cmd: The command to check.
+
+        Returns:
+            The command's fake path, or None if it isn't installed.
+        """
         if cmd not in commands:
             return None
         return cmd if cmd.startswith("/") else f"/usr/bin/{cmd}"
@@ -85,7 +93,7 @@ def _run_editor(mocker: MockerFixture) -> list[str]:
 def test_uses_editor_from_env(
     sip_conf: Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A plain $EDITOR command opens the chosen file."""
+    """Verify a plain $EDITOR command opens the chosen file."""
     _set_editor(monkeypatch, "nano")
 
     argv = _run_editor(mocker)
@@ -111,7 +119,7 @@ def test_editor_with_arguments(
 def test_editor_quoted_path_with_spaces(
     sip_conf: Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A quoted editor path containing spaces is one command."""
+    """Verify a quoted editor path containing spaces is one command."""
     _set_editor(monkeypatch, f'"{SPACED_EDITOR}" -w')
 
     argv = _run_editor(mocker)
@@ -131,7 +139,7 @@ def test_unusable_editor_falls_back_to_nvim(
     monkeypatch: pytest.MonkeyPatch,
     editor: str | None,
 ) -> None:
-    """An unset, empty, missing, or unparsable $EDITOR is skipped."""
+    """Verify an unset, empty, missing, or unparsable $EDITOR is skipped."""
     _set_editor(monkeypatch, editor)
 
     argv = _run_editor(mocker)
@@ -153,7 +161,7 @@ def test_fallback_order(
     missing: set[str],
     expected: str,
 ) -> None:
-    """Without $EDITOR, nvim, vim, and nano are tried in that order."""
+    """Verify behavior without $EDITOR, nvim, vim, and nano are tried in that order."""
     installed -= missing
     _set_editor(monkeypatch, None)
 
@@ -166,7 +174,7 @@ def test_fallback_order(
 def test_no_editor_found(
     installed: set[str], mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With no usable editor, nothing is run and the user is told."""
+    """Verify behavior with no usable editor, nothing is run and the user is told."""
     installed.clear()
     _set_editor(monkeypatch, "code --wait")
     mock_run = mocker.patch.object(edit_files_module.subprocess, "run")
@@ -181,11 +189,16 @@ def test_no_editor_found(
 def test_editor_failure_rolls_back(
     sip_conf: Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """If the editor exits with an error, the file is restored."""
+    """Verify that if the editor exits with an error, the file is restored."""
     _set_editor(monkeypatch, None)
     original = sip_conf.read_text(encoding="utf-8")
 
     def _break_then_fail(*_args: object, **_kwargs: object) -> None:
+        """Modify the file and simulate and editor failure.
+
+        Raises:
+            CalledProcessError: Always, as a failing editor would.
+        """
         sip_conf.write_text("broken", encoding="utf-8")
         raise subprocess.CalledProcessError(1, "nvim")
 
@@ -210,6 +223,11 @@ def test_ctrl_c_in_editor_rolls_back(
     original = sip_conf.read_text(encoding="utf-8")
 
     def _break_then_interrupt(*_args: object, **_kwargs: object) -> None:
+        """Modify the file and simulate an interrupted editor.
+
+        Raises:
+            KeyboardInterrupt: Always, as a Ctrl+C in the editor would.
+        """
         sip_conf.write_text("broken", encoding="utf-8")
         raise KeyboardInterrupt
 
@@ -224,7 +242,7 @@ def test_ctrl_c_in_editor_rolls_back(
 
 
 def test_no_file_selected(mocker: MockerFixture) -> None:
-    """Cancelling the file prompt cancels the operation."""
+    """Verify cancelling the file prompt cancels the operation."""
     mocker.patch("questionary.select").return_value.ask.return_value = None
 
     with pytest.raises(KeyboardInterrupt):

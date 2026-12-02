@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def test_imports_do_not_load_settings_or_mount_ui(tmp_path: Path) -> None:
-    """A fresh interpreter can import the app beside an invalid dotenv."""
+    """Verify a fresh interpreter can import the app beside an invalid dotenv."""
     (tmp_path / ".env").write_text(
         "ASTERISK_CLI_SIP_SECRET_MODE=invalid\n"
         "ASTERISK_CLI_IMPORT_SENTINEL=must-not-enter-environment\n",

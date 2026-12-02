@@ -14,7 +14,7 @@ from asterisk_phone_management.services import caller_id, voicemail
 def test_caller_id_uses_current_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One shared settings override changes which SIP file is accepted."""
+    """Verify one shared settings override changes which SIP file is accepted."""
     previous: Path | None = None
     for directory in (tmp_path / "first", tmp_path / "second"):
         monkeypatch.setenv("ASTERISK_CLI_ETC", str(directory))
@@ -41,7 +41,7 @@ def test_caller_id_uses_current_settings(
 def test_voicemail_uses_current_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
 ) -> None:
-    """Each reset writes to the current configured voicemail file."""
+    """Verify each reset writes to the current configured voicemail file."""
     search = mocker.patch.object(voicemail, "search_for_extension")
     paths: list[Path] = []
     for directory in (tmp_path / "first", tmp_path / "second"):

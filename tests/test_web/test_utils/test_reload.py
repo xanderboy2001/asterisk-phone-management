@@ -42,7 +42,7 @@ async def _click(user: User) -> None:
 async def test_reload_success(
     reload_page: User, mock_reload: MagicMock
 ) -> None:
-    """A successful reload runs the module's command and says so."""
+    """Verify a successful reload runs the module's command and says so."""
     await _click(reload_page)
     await reload_page.should_see(
         "Asterisk reloaded the voicemail configuration."
@@ -55,7 +55,7 @@ async def test_reload_success(
 async def test_reload_failure_warns(
     reload_page: User, mock_reload: MagicMock
 ) -> None:
-    """A failed reload is a warning that tells the user what to do."""
+    """Verify a failed reload is a warning that tells the user what to do."""
     mock_reload.side_effect = AsteriskServiceError("Asterisk is not running.")
     await _click(reload_page)
     await reload_page.should_see(
@@ -68,7 +68,7 @@ async def test_reload_failure_warns(
 async def test_reload_unexpected_error_warns(
     reload_page: User, mock_reload: MagicMock
 ) -> None:
-    """An unexpected error during reload is still only a warning."""
+    """Verify an unexpected error during reload is still only a warning."""
     mock_reload.side_effect = RuntimeError("bug")
     await _click(reload_page)
     await reload_page.should_see(

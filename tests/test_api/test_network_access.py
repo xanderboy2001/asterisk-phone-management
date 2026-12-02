@@ -53,12 +53,12 @@ def test_parse_networks_reads_entries() -> None:
 
 
 def test_parse_networks_empty() -> None:
-    """An empty string means no allowlist."""
+    """Verify an empty string means no allowlist."""
     assert parse_networks("") == ()
 
 
 def test_parse_networks_rejects_invalid_entry() -> None:
-    """A typo fails loudly instead of silently allowing everyone."""
+    """Verify a typo fails loudly instead of silently allowing everyone."""
     with pytest.raises(AsteriskCliError, match="not-a-network"):
         parse_networks("10.20.0.0/24, not-a-network")
 
@@ -121,7 +121,7 @@ async def test_non_http_scopes_pass_through() -> None:
 
 
 def test_configure_network_access_installs_middleware() -> None:
-    """A configured allowlist adds the middleware."""
+    """Verify a configured allowlist adds the middleware."""
     app = FastAPI()
     configure_network_access(app, "10.20.0.0/24")
     assert any(m.cls is ClientNetworkMiddleware for m in app.user_middleware)
@@ -130,7 +130,7 @@ def test_configure_network_access_installs_middleware() -> None:
 def test_configure_network_access_warns_when_unset(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """With no allowlist, nothing is installed and a warning is logged."""
+    """Verify behavior with no allowlist, nothing is installed and a warning is logged."""
     monkeypatch.delenv("ASTERISK_CLI_ALLOWED_NETWORKS", raising=False)
     get_settings.cache_clear()
     app = FastAPI()

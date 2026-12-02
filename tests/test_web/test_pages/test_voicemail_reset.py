@@ -19,7 +19,7 @@ voicemail_page.register_page()
 async def test_voicemail_reset_page_shows_heading_and_input(
     user: User,
 ) -> None:
-    """The voicemail reset page renders its heading and extension input."""
+    """Verify the voicemail reset page renders its heading and extension input."""
     await user.open("/voicemail-reset")
     await user.should_see("Reset a Voicemail Password")
     await user.should_see("Enter an Extension")
@@ -28,7 +28,7 @@ async def test_voicemail_reset_page_shows_heading_and_input(
 async def test_voicemail_reset_submit_with_no_value_warns(
     user: User,
 ) -> None:
-    """Submitting without an extension shows a 'No data!' notification."""
+    """Verify submitting without an extension shows a 'No data!' notification."""
     await user.open("/voicemail-reset")
     user.find("Submit").click()
     await user.should_see("No data!")
@@ -37,7 +37,7 @@ async def test_voicemail_reset_submit_with_no_value_warns(
 async def test_voicemail_reset_confirm_success(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Confirming resets the voicemail password and shows a success toast."""
+    """Verify confirming resets the voicemail password and shows a success toast."""
     mock_reset = MagicMock()
     monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_reset)
     await user.open("/voicemail-reset")
@@ -54,7 +54,7 @@ async def test_voicemail_reset_confirm_success(
 async def test_voicemail_reset_cancel_does_not_reset(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cancelling the confirmation dialog does not reset the password."""
+    """Verify cancelling the confirmation dialog does not reset the password."""
     mock_reset = MagicMock()
     monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_reset)
     await user.open("/voicemail-reset")
@@ -70,7 +70,7 @@ async def test_voicemail_reset_cancel_does_not_reset(
 async def test_voicemail_reset_failure(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A FileTransactionError is reported via a negative toast."""
+    """Verify a FileTransactionError is reported via a negative toast."""
     monkeypatch.setattr(
         voicemail_page,
         "reset_vm_password",
@@ -91,7 +91,7 @@ async def test_voicemail_reset_failure(
 async def test_voicemail_reset_invalid_extension_is_rejected(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A partial extension is rejected before the confirm dialog opens."""
+    """Verify a partial extension is rejected before the confirm dialog opens."""
     mock_service = MagicMock()
     monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_service)
     await user.open("/voicemail-reset")
@@ -106,7 +106,7 @@ async def test_voicemail_reset_invalid_extension_is_rejected(
 async def test_voicemail_reset_unexpected_error_is_reported(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An unexpected error shows a generic message, not a silent failure."""
+    """Verify an unexpected error shows a generic message, not a silent failure."""
     monkeypatch.setattr(
         voicemail_page,
         "reset_vm_password",
@@ -138,7 +138,7 @@ async def _confirm_reset(user: User) -> None:
 async def test_voicemail_reset_reloads_voicemail(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """A successful reset reloads voicemail, and nothing else (F-17)."""
+    """Verify a successful reset reloads voicemail, and nothing else (F-17)."""
     monkeypatch.setattr(voicemail_page, "reset_vm_password", MagicMock())
     await _confirm_reset(user)
     await user.should_see("Asterisk reloaded the voicemail configuration.")
@@ -150,7 +150,7 @@ async def test_voicemail_reset_reloads_voicemail(
 async def test_voicemail_reset_failure_does_not_reload(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """A failed reset doesn't reload Asterisk."""
+    """Verify a failed reset doesn't reload Asterisk."""
     monkeypatch.setattr(
         voicemail_page,
         "reset_vm_password",
@@ -164,7 +164,7 @@ async def test_voicemail_reset_failure_does_not_reload(
 async def test_voicemail_reset_cancel_does_not_reload(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """Cancelling doesn't reload Asterisk."""
+    """Verify cancelling doesn't reload Asterisk."""
     mock_reset = MagicMock()
     monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_reset)
     await user.open("/voicemail-reset")
@@ -179,7 +179,7 @@ async def test_voicemail_reset_cancel_does_not_reload(
 async def test_voicemail_reset_reload_failure_keeps_success(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """If the reload fails, the reset still reports success plus a warning."""
+    """Verify that if the reload fails, the reset still reports success plus a warning."""
     monkeypatch.setattr(voicemail_page, "reset_vm_password", MagicMock())
     mock_reload.side_effect = AsteriskServiceError("Asterisk is not running.")
     await _confirm_reset(user)
@@ -190,7 +190,7 @@ async def test_voicemail_reset_reload_failure_keeps_success(
 async def test_voicemail_reset_states_pin_policy(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The dialog and the success message both state the new PIN (F-19)."""
+    """Verify the dialog and the success message both state the new PIN (F-19)."""
     mock_reset = MagicMock()
     monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_reset)
     await user.open("/voicemail-reset")

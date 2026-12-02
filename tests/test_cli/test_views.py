@@ -19,6 +19,7 @@ from asterisk_phone_management.schemas.models import (
 
 
 def test_format_duration() -> None:
+    """Verify format duration."""
     assert _format_duration("45") == "00:45"
     assert _format_duration("125") == "02:05"
     assert _format_duration("3665") == "01:01:05"
@@ -26,6 +27,7 @@ def test_format_duration() -> None:
 
 
 def test_generate_call_table_empty() -> None:
+    """Verify generate call table empty."""
     table = _generate_call_table([])
     assert isinstance(table, Table)
     assert table.row_count == 1
@@ -34,6 +36,7 @@ def test_generate_call_table_empty() -> None:
 def test_generate_call_table_with_calls(
     sample_active_call: ActiveCall,
 ) -> None:
+    """Verify generate call table with calls."""
     table = _generate_call_table([sample_active_call])
     assert table.row_count == 1
 
@@ -59,13 +62,14 @@ def test_generate_call_table_with_calls(
 def test_print_phone_table_renders(
     sample_phone: Phone, sample_voicemail: Voicemail
 ) -> None:
+    """Verify print phone table renders."""
     print_phone_table(sample_phone, sample_voicemail)
 
 
 def test_view_active_calls_keyboard_interrupt(
     mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One refresh is drawn, then Ctrl+C on the next poll exits cleanly."""
+    """Verify one refresh is drawn, then Ctrl+C on the next poll exits cleanly."""
     monkeypatch.setattr(views, "_REFRESH_SECONDS", 0)
     mock_calls = mocker.patch(
         "asterisk_phone_management.cli.views.get_active_calls",

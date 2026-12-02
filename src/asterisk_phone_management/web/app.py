@@ -14,7 +14,7 @@ from asterisk_phone_management.web.pages import (
 
 
 def mount_ui(app: FastAPI) -> None:
-    """Mounts the NiceGUI user interface onto the FastAPI application.
+    """Mount the NiceGUI user interface onto the FastAPI application.
 
     Args:
         app: The FastAPI application instance to attach NiceGUI to.

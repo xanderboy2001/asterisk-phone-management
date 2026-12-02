@@ -15,17 +15,20 @@ from asterisk_phone_management.main import (
 
 
 def test_parse_args_default() -> None:
+    """Verify parse args default."""
     args_default = _parse_args([])
     assert args_default.verbose is False
 
 
 def test_parse_args_verbose() -> None:
+    """Verify parse args verbose."""
     args_default = _parse_args(["-v"])
     assert args_default.verbose is True
 
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_ensure_required_paths_success() -> None:
+    """Verify ensure required paths success."""
     ensure_required_paths()
 
 
@@ -33,7 +36,7 @@ def test_ensure_required_paths_missing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Missing configured files are reported together."""
+    """Verify missing configured files are reported together."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("ASTERISK_CLI_ETC", str(tmp_path / "etc"))
     monkeypatch.setenv(
@@ -57,7 +60,7 @@ def test_main_missing_files_exits(
     monkeypatch: pytest.MonkeyPatch,
     mocker: MockerFixture,
 ) -> None:
-    """Missing configured files stop the CLI with exit code one."""
+    """Verify missing configured files stop the CLI with exit code one."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("ASTERISK_CLI_ETC", str(tmp_path / "etc"))
     monkeypatch.setenv(
@@ -83,7 +86,7 @@ def test_main_missing_files_exits(
 def test_main_menu_loop_execution(
     mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Every kind of error is handled and the menu keeps running (F-16)."""
+    """Verify every kind of error is handled and the menu keeps running (F-16)."""
     mocker.patch("asterisk_phone_management.main.ensure_required_paths")
     mocker.patch(
         "asterisk_phone_management.main._parse_args",
@@ -120,6 +123,7 @@ def test_main_menu_loop_execution(
 
 
 def test_main_menu_cancelled_none(mocker: MockerFixture) -> None:
+    """Verify main menu cancelled none."""
     mocker.patch("asterisk_phone_management.main.ensure_required_paths")
     mocker.patch(
         "asterisk_phone_management.main._parse_args",
@@ -131,6 +135,7 @@ def test_main_menu_cancelled_none(mocker: MockerFixture) -> None:
 
 
 def test_main_menu_keyboard_interrupt(mocker: MockerFixture) -> None:
+    """Verify main menu keyboard interrupt."""
     mocker.patch("asterisk_phone_management.main.ensure_required_paths")
     mocker.patch(
         "asterisk_phone_management.main._parse_args",
@@ -147,7 +152,7 @@ def test_main_invalid_settings_exits_cleanly(
     mocker: MockerFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Invalid configuration stops startup before the menu is opened."""
+    """Verify invalid configuration stops startup before the menu is opened."""
     monkeypatch.setenv("ASTERISK_CLI_SIP_SECRET_MODE", "invalid")
     get_settings.cache_clear()
     mocker.patch(

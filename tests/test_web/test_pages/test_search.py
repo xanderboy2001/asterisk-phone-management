@@ -14,14 +14,14 @@ search_page.register_page()
 
 
 async def test_search_page_defaults_to_extension_search(user: User) -> None:
-    """The search page defaults to the extension search input."""
+    """Verify the search page defaults to the extension search input."""
     await user.open("/search")
     await user.should_see("Search for a Phone")
     await user.should_see("Enter an Extension")
 
 
 async def test_search_with_empty_value_warns(user: User) -> None:
-    """Searching with no value shows a warning notification."""
+    """Verify searching with no value shows a warning notification."""
     await user.open("/search")
     user.find(ui.button).click()
     await user.should_see("Please enter a search value.")
@@ -68,7 +68,7 @@ async def test_search_extension_with_matches(
 async def test_search_mac_address_is_normalized(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A lowercase, colon-separated MAC is searched in normalized form."""
+    """Verify a lowercase, colon-separated MAC is searched in normalized form."""
     mock_search = MagicMock(return_value=[])
     monkeypatch.setattr(search_page, "search_for_mac_address", mock_search)
     await user.open("/search")
@@ -83,7 +83,7 @@ async def test_search_mac_address_is_normalized(
 async def test_search_invalid_mac_address_is_rejected(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An invalid MAC shows the validation error and isn't searched."""
+    """Verify an invalid MAC shows the validation error and isn't searched."""
     mock_search = MagicMock(return_value=[])
     monkeypatch.setattr(search_page, "search_for_mac_address", mock_search)
     await user.open("/search")
@@ -98,7 +98,7 @@ async def test_search_invalid_mac_address_is_rejected(
 async def test_search_switch_to_mac_address(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Switching methods swaps in the MAC address input and search call."""
+    """Verify switching methods swaps in the MAC address input and search call."""
     matches = [
         ConfigMatch(
             file_path=Path("sip.conf"),
@@ -122,7 +122,7 @@ async def test_search_switch_to_mac_address(
 async def test_search_switch_to_caller_id(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Switching methods swaps in the Caller ID input and search call."""
+    """Verify switching methods swaps in the Caller ID input and search call."""
     matches = [
         ConfigMatch(
             file_path=Path("sip.conf"),
@@ -146,7 +146,7 @@ async def test_search_switch_to_caller_id(
 async def test_search_keydown_triggers_search(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Pressing enter on the input triggers the search action."""
+    """Verify pressing enter on the input triggers the search action."""
     matches = [
         ConfigMatch(
             file_path=Path("sip.conf"),
@@ -170,7 +170,7 @@ async def test_search_keydown_triggers_search(
 async def test_search_unexpected_error_is_reported(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failing search shows a generic message instead of nothing."""
+    """Verify a failing search shows a generic message instead of nothing."""
     monkeypatch.setattr(
         search_page,
         "search_for_extension",
