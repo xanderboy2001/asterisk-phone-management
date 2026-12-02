@@ -1,11 +1,15 @@
 """Unit tests for configuration file search services."""
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pytest_mock import MockerFixture
 
 from asterisk_phone_management.core.settings import get_settings
+from asterisk_phone_management.schemas.models import ConfigMatch
+from asterisk_phone_management.services import search as search_module
 from asterisk_phone_management.services.search import (
     _is_caller_id_match,
     _is_extensions_ext_match,
@@ -23,16 +27,6 @@ def test_match_rules() -> None:
     """Verify match rules."""
     assert _is_sip_ext_match('caller_id="John" <1001>', "1001")
     assert not _is_sip_ext_match('caller_id="John" <1002>', "1001")
-
-    assert _is_extensions_ext_match(
-        "exten => 1001,1,Dial(SIP/SEP112233445566)", "1001"
-    )
-    assert not _is_extensions_ext_match(
-        "exten => 1002,1,Dial(SIP/SEP112233445566)", "1001"
-    )
-
-    assert _is_voicemail_ext_match("1001 = 1234, John", "1001")
-    assert not _is_voicemail_ext_match("1002 = 1234, John", "1001")
 
     assert _is_sip_mac_match("[SEP112233445566]", "112233445566")
     assert not _is_sip_mac_match("[SEP999999999999]", "112233445566")
@@ -54,32 +48,15 @@ def test_match_rules_caller_id() -> None:
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_search_for_extension_found() -> None:
-    """Verify search for extension found."""
+    """Verify every config file and the phone's .cnf.xml are searched."""
     results = search_for_extension("1001")
-    assert len(results) >= 3
     file_names = {match.file_path.name for match in results}
-    assert "sip.conf" in file_names
-    assert "extensions.conf" in file_names
-    assert "voicemail.conf" in file_names
-
-
-def test_search_for_extension_xml_found(
-    mock_asterisk_env: dict[str, Path],
-) -> None:
-    """Verify search for extension xml found."""
-    tftpboot: Path = mock_asterisk_env["tftp_dir"]
-
-    # Create a mock XML file with the matching extension pattern
-    xml_file: Path = tftpboot / "SEP112233445566.cnf.xml"
-    xml_file.write_text(
-        "<featureLabel>1001</featureLabel>\n", encoding="utf-8"
-    )
-
-    results = search_for_extension("1001")
-
-    # Verify the XML file was successfully scanned and yielded
-    file_names = {match.file_path.name for match in results}
-    assert "SEP112233445566.cnf.xml" in file_names
+    assert file_names == {
+        "sip.conf",
+        "extensions.conf",
+        "voicemail.conf",
+        "SEP112233445566.cnf.xml",
+    }
 
 
 @pytest.mark.usefixtures("mock_asterisk_env")
@@ -99,22 +76,29 @@ def test_search_for_extension_missing_file_skipped() -> None:
     assert "sip.conf" not in file_names
 
 
-def test_search_for_extension_read_error(
-    mock_asterisk_env: dict[str, Path],
+@pytest.mark.usefixtures("mock_asterisk_env")
+@pytest.mark.parametrize(
+    ("search", "key"),
+    [(search_for_extension, "1001"), (search_for_mac_address, "112233445566")],
+    ids=["extension", "mac"],
+)
+def test_search_read_error_propagates(
+    mocker: MockerFixture,
+    search: Callable[[str], list[ConfigMatch]],
+    key: str,
 ) -> None:
-    """Verify search for extension read error."""
-    sip_conf = mock_asterisk_env["sip_conf"]
+    """Verify a config file that can't be read raises instead of matching nothing.
 
-    # Remove read permissions to natively trigger an OSError/PermissionError
-    sip_conf.chmod(0o000)
+    The read is mocked rather than using chmod, which root ignores.
+    """
+    scan = mocker.patch.object(
+        search_module, "_scan_file", side_effect=PermissionError("sip.conf")
+    )
 
-    try:
-        # The application allows the read error to bubble up, so we explicitly test for it
-        with pytest.raises(PermissionError):
-            search_for_extension("1001")
-    finally:
-        # Restore permissions so pytest cleanup doesn't fail
-        sip_conf.chmod(0o644)
+    with pytest.raises(PermissionError, match=r"sip\.conf"):
+        search(key)
+
+    assert scan.call_args.args[0] == get_settings().sip_conf
 
 
 @pytest.mark.usefixtures("mock_asterisk_env")
@@ -128,33 +112,6 @@ def test_search_for_extension_masks_voicemail_pin_in_logs(
     assert "1001 = 1234" not in caplog.text
     vm_matches = [m for m in results if m.file_path.name == "voicemail.conf"]
     assert vm_matches[0].matched_text.startswith("1001 = 1234")
-
-
-@pytest.mark.usefixtures("mock_asterisk_env")
-def test_search_for_mac_address_found() -> None:
-    """Verify search for mac address found."""
-    results = search_for_mac_address("112233445566")
-    assert len(results) >= 2
-    file_names = {match.file_path.name for match in results}
-    assert "sip.conf" in file_names
-    assert "extensions.conf" in file_names
-
-
-def test_search_for_mac_address_xml_found(
-    mock_asterisk_env: dict[str, Path],
-) -> None:
-    """Verify search for mac address xml found."""
-    tftpboot: Path = mock_asterisk_env["tftp_dir"]
-
-    # Create mock XML file with matching MAC address pattern
-    xml_file: Path = tftpboot / "SEP112233445566.cnf.xml"
-    xml_file.write_text("<name>SEP112233445566</name>\n", encoding="utf-8")
-
-    results = search_for_mac_address("112233445566")
-
-    # Verify the XML file was successfully scanned and yielded
-    file_names = {match.file_path.name for match in results}
-    assert "SEP112233445566.cnf.xml" in file_names
 
 
 @pytest.mark.usefixtures("mock_asterisk_env")
@@ -172,19 +129,6 @@ def test_search_for_mac_address_missing_file_skipped() -> None:
     results = search_for_mac_address("112233445566")
     file_names = {match.file_path.name for match in results}
     assert "sip.conf" not in file_names
-
-
-def test_search_for_mac_address_read_error(
-    mock_asterisk_env: dict[str, Path],
-) -> None:
-    """Verify search for mac address read error."""
-    sip_conf = mock_asterisk_env["sip_conf"]
-    sip_conf.chmod(0o000)
-    try:
-        with pytest.raises(PermissionError):
-            search_for_mac_address("112233445566")
-    finally:
-        sip_conf.chmod(0o644)
 
 
 @pytest.mark.parametrize(

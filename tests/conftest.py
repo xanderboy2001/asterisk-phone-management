@@ -2,8 +2,9 @@
 
 import logging
 import os
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -43,6 +44,67 @@ def isolated_settings(
                 logger.removeHandler(handler)
                 handler.close()
         logger.setLevel(level)
+
+
+class ModuleProxy:
+    """Stand in for a module inside one other module's namespace.
+
+    Names in ``overrides`` return the given test doubles; every other name
+    is read from the real module. Only the module under test sees the
+    proxy, so pytest, NiceGUI, and the standard library keep using the
+    real module.
+    """
+
+    def __init__(self, real: ModuleType, overrides: dict[str, object]) -> None:
+        """Wrap a module.
+
+        Args:
+            real: The module to forward unknown names to.
+            overrides: Names to replace, mapped to their test doubles.
+        """
+        self._real = real
+        self._overrides = overrides
+
+    def __getattr__(self, name: str) -> object:
+        """Return an override, or the real module's attribute.
+
+        Args:
+            name: The attribute being read.
+
+        Returns:
+            The test double for ``name``, or the real attribute.
+        """
+        if name in self._overrides:
+            return self._overrides[name]
+        return getattr(self._real, name)
+
+
+@pytest.fixture
+def patch_module(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """Patch a module's attributes for one importing module only.
+
+    ``patch_module(device_actions, "subprocess", run=mock_run)`` makes
+    ``device_actions.subprocess.run`` the mock while ``subprocess.run``
+    stays real everywhere else. Undone at the end of the test.
+
+    Returns:
+        A function taking the importing module, the name it uses for the
+        imported module, and the attributes to replace as keywords.
+    """
+
+    def _patch(owner: ModuleType, name: str, **overrides: object) -> None:
+        """Install a proxy for ``owner.<name>``.
+
+        Args:
+            owner: The module under test.
+            name: The name ``owner`` uses for the imported module.
+            **overrides: Attributes to replace, mapped to test doubles.
+        """
+        monkeypatch.setattr(
+            owner, name, ModuleProxy(getattr(owner, name), overrides)
+        )
+
+    return _patch
 
 
 @pytest.fixture

@@ -30,9 +30,9 @@ async def test_reboot_submit_with_no_value_warns(user: User) -> None:
 
 
 async def test_reboot_confirm_success(
-    user: User, monkeypatch: pytest.MonkeyPatch
+    user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """Verify confirming the dialog reboots the phone and shows a success toast."""
+    """Verify confirming reboots the phone; no config changed, so no reload."""
     mock_reboot = MagicMock()
     monkeypatch.setattr(reboot_page, "reboot_phone", mock_reboot)
     await user.open("/reboot-phone")
@@ -43,6 +43,7 @@ async def test_reboot_confirm_success(
         user.find(marker="confirm-yes").click()
     await user.should_see("Successfully sent reboot command to 1234.")
     mock_reboot.assert_called_once_with("1234")
+    mock_reload.assert_not_called()
 
 
 async def test_reboot_cancel_does_not_reboot(
@@ -125,18 +126,3 @@ async def test_reboot_unexpected_error_is_reported(
     with user.scope(ui.dialog):
         user.find(marker="confirm-yes").click()
     await user.should_see("Couldn't reboot 1234: unexpected error")
-
-
-async def test_reboot_does_not_reload_asterisk(
-    user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
-) -> None:
-    """Rebooting a phone changes no config, so nothing is reloaded."""
-    monkeypatch.setattr(reboot_page, "reboot_phone", MagicMock())
-    await user.open("/reboot-phone")
-    user.find("Enter an Extension").type("1234")
-    user.find("Submit").click()
-    await user.should_see(marker="confirm-yes")
-    with user.scope(ui.dialog):
-        user.find(marker="confirm-yes").click()
-    await user.should_see("Successfully sent reboot command to 1234.")
-    mock_reload.assert_not_called()

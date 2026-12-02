@@ -34,60 +34,6 @@ async def test_voicemail_reset_submit_with_no_value_warns(
     await user.should_see("No data!")
 
 
-async def test_voicemail_reset_confirm_success(
-    user: User, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Verify confirming resets the voicemail password and shows a success toast."""
-    mock_reset = MagicMock()
-    monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_reset)
-    await user.open("/voicemail-reset")
-    user.find("Enter an Extension").type("1234")
-    user.find("Submit").click()
-    await user.should_see(
-        "Are you sure you want to reset the voicemail password for 1234?"
-    )
-    user.find(marker="confirm-yes").click()
-    await user.should_see("Successfully reset voicemail password for 1234.")
-    mock_reset.assert_called_once_with(extension="1234", new_pin="1234")
-
-
-async def test_voicemail_reset_cancel_does_not_reset(
-    user: User, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Verify cancelling the confirmation dialog does not reset the password."""
-    mock_reset = MagicMock()
-    monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_reset)
-    await user.open("/voicemail-reset")
-    user.find("Enter an Extension").type("1234")
-    user.find("Submit").click()
-    await user.should_see(
-        "Are you sure you want to reset the voicemail password for 1234?"
-    )
-    user.find(marker="confirm-no").click()
-    mock_reset.assert_not_called()
-
-
-async def test_voicemail_reset_failure(
-    user: User, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Verify a FileTransactionError is reported via a negative toast."""
-    monkeypatch.setattr(
-        voicemail_page,
-        "reset_vm_password",
-        MagicMock(side_effect=FileTransactionError("disk full")),
-    )
-    await user.open("/voicemail-reset")
-    user.find("Enter an Extension").type("1234")
-    user.find("Submit").click()
-    await user.should_see(
-        "Are you sure you want to reset the voicemail password for 1234?"
-    )
-    user.find(marker="confirm-yes").click()
-    await user.should_see(
-        "Failed to reset voicemail password for 1234: disk full"
-    )
-
-
 async def test_voicemail_reset_invalid_extension_is_rejected(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -150,27 +96,31 @@ async def test_voicemail_reset_reloads_voicemail(
 async def test_voicemail_reset_failure_does_not_reload(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """Verify a failed reset doesn't reload Asterisk."""
+    """Verify a failed reset is reported and doesn't reload Asterisk."""
     monkeypatch.setattr(
         voicemail_page,
         "reset_vm_password",
         MagicMock(side_effect=FileTransactionError("disk full")),
     )
     await _confirm_reset(user)
-    await user.should_see("Failed to reset voicemail password")
+    await user.should_see(
+        "Failed to reset voicemail password for 1234: disk full"
+    )
     mock_reload.assert_not_called()
 
 
 async def test_voicemail_reset_cancel_does_not_reload(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """Verify cancelling doesn't reload Asterisk."""
+    """Verify cancelling neither resets the PIN nor reloads Asterisk."""
     mock_reset = MagicMock()
     monkeypatch.setattr(voicemail_page, "reset_vm_password", mock_reset)
     await user.open("/voicemail-reset")
     user.find("Enter an Extension").type("1234")
     user.find("Submit").click()
-    await user.should_see(marker="confirm-no")
+    await user.should_see(
+        "Are you sure you want to reset the voicemail password for 1234?"
+    )
     user.find(marker="confirm-no").click()
     mock_reset.assert_not_called()
     mock_reload.assert_not_called()
@@ -200,5 +150,6 @@ async def test_voicemail_reset_states_pin_policy(
     await user.should_see("The new PIN will be 1234, the extension number.")
     user.find(marker="confirm-yes").click()
 
+    await user.should_see("Successfully reset voicemail password for 1234.")
     await user.should_see("The new PIN is 1234.")
     mock_reset.assert_called_once_with(extension="1234", new_pin="1234")

@@ -1,6 +1,7 @@
 """Unit tests for device actions, SSH commands, and Asterisk interactions."""
 
 import subprocess
+from collections.abc import Callable
 from unittest.mock import MagicMock, call
 
 import pexpect
@@ -21,9 +22,42 @@ from asterisk_phone_management.services.device_actions import reboot_phone
 def phone_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     """Provide fake phone SSH credentials for reboot tests."""
     monkeypatch.setenv("ASTERISK_CLI_PHONE_SSH_USER", "test-user")
-    get_settings.cache_clear()
     monkeypatch.setenv("ASTERISK_CLI_PHONE_SSH_PASS", "test-pass")
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def mock_run(patch_module: Callable[..., None]) -> MagicMock:
+    """Replace ``subprocess.run`` as seen by device_actions only.
+
+    Returns:
+        The mock that stands in for ``subprocess.run``.
+    """
+    run = MagicMock()
+    patch_module(device_actions, "subprocess", run=run)
+    return run
+
+
+@pytest.fixture
+def mock_spawn(patch_module: Callable[..., None]) -> MagicMock:
+    """Replace ``pexpect.spawn`` as seen by device_actions only.
+
+    Returns:
+        The mock that stands in for ``pexpect.spawn``.
+    """
+    spawn = MagicMock()
+    patch_module(device_actions, "pexpect", spawn=spawn)
+    return spawn
+
+
+def _which(patch_module: Callable[..., None], path: str | None) -> None:
+    """Make ``shutil.which`` return one path, for device_actions only.
+
+    Args:
+        patch_module: The ``patch_module`` fixture.
+        path: What every lookup returns; None means "not installed".
+    """
+    patch_module(device_actions, "shutil", which=MagicMock(return_value=path))
 
 
 @pytest.fixture
@@ -35,9 +69,8 @@ def asterisk_installed(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_ip_address_success(mocker: MockerFixture) -> None:
+def test_get_ip_address_success(mock_run: MagicMock) -> None:
     """Verify get ip address success."""
-    mock_run = mocker.patch("subprocess.run")
     mock_run.return_value.stdout = "Addr->IP : 192.168.1.50:5060\n"
 
     ip = device_actions._get_ip_address("112233445566")
@@ -45,9 +78,8 @@ def test_get_ip_address_success(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_ip_address_invalid_or_zero(mocker: MockerFixture) -> None:
+def test_get_ip_address_invalid_or_zero(mock_run: MagicMock) -> None:
     """Verify get ip address invalid or zero."""
-    mock_run = mocker.patch("subprocess.run")
     mock_run.return_value.stdout = "Addr->IP : 0.0.0.0:5060\n"
 
     with pytest.raises(
@@ -57,9 +89,8 @@ def test_get_ip_address_invalid_or_zero(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_ip_address_subprocess_failure(mocker: MockerFixture) -> None:
+def test_get_ip_address_subprocess_failure(mock_run: MagicMock) -> None:
     """Verify get ip address subprocess failure."""
-    mock_run = mocker.patch("subprocess.run")
     mock_run.side_effect = subprocess.CalledProcessError(1, "cmd")
 
     with pytest.raises(
@@ -69,10 +100,8 @@ def test_get_ip_address_subprocess_failure(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_ip_address_no_regex_match(mocker: MockerFixture) -> None:
+def test_get_ip_address_no_regex_match(mock_run: MagicMock) -> None:
     """Verify get ip address no regex match."""
-    mock_run = mocker.patch("subprocess.run")
-
     mock_run.return_value.stdout = "Description: SIP Peer\nStatus: OK\n"
 
     with pytest.raises(
@@ -136,19 +165,37 @@ def test_ssh_args_put_options_before_destination() -> None:
     assert "NumberOfPasswordPrompts=1" in args
 
 
-@pytest.mark.parametrize("final_match", [0, 1], ids=["eof", "timeout"])
-def test_invoke_phone_reboot_success(
-    mocker: MockerFixture, final_match: int
+@pytest.mark.parametrize(
+    ("final_match", "expected"),
+    [
+        pytest.param(0, True, id="eof"),
+        pytest.param(
+            1,
+            False,
+            id="timeout",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason=(
+                    "Known bug: a phone that goes quiet after ``reboot`` is "
+                    "reported as rebooted. Remove this mark when it's fixed."
+                ),
+            ),
+        ),
+    ],
+)
+def test_invoke_phone_reboot_result(
+    mock_spawn: MagicMock, final_match: int, expected: bool
 ) -> None:
-    """Hanging up or going quiet after ``reboot`` both count as success."""
+    """Only a session that ends after ``reboot`` counts as a reboot."""
     child = _child([0, 0, 0, 0, final_match])
-    spawn = mocker.patch.object(
-        device_actions.pexpect, "spawn", return_value=child
+    mock_spawn.return_value = child
+    assert (
+        device_actions._invoke_phone_reboot(
+            "192.168.1.50", "test-user", "test-pass", timeout=7
+        )
+        is expected
     )
-    assert device_actions._invoke_phone_reboot(
-        "192.168.1.50", "test-user", "test-pass", timeout=7
-    )
-    spawn.assert_called_once_with(
+    mock_spawn.assert_called_once_with(
         command="ssh",
         args=device_actions._ssh_args("test-user", "192.168.1.50", 7),
         encoding="utf-8",
@@ -160,14 +207,14 @@ def test_invoke_phone_reboot_success(
 @pytest.mark.parametrize("error", [pexpect.TIMEOUT, pexpect.EOF])
 @pytest.mark.parametrize("failing_step", range(len(PROMPTS)))
 def test_invoke_phone_reboot_fails_before_reboot(
-    mocker: MockerFixture,
+    mock_spawn: MagicMock,
     caplog: pytest.LogCaptureFixture,
     failing_step: int,
     error: type[Exception],
 ) -> None:
     """Unreachable, wrong password, or unexpected prompt returns False."""
     child = _child([0] * failing_step + [error("no prompt")])
-    mocker.patch.object(device_actions.pexpect, "spawn", return_value=child)
+    mock_spawn.return_value = child
     assert not device_actions._invoke_phone_reboot(
         "192.168.1.50", "test-user", "test-pass"
     )
@@ -181,19 +228,19 @@ def test_invoke_phone_reboot_fails_before_reboot(
     [OSError("ssh not found"), pexpect.ExceptionPexpect("spawn failed")],
 )
 def test_invoke_phone_reboot_spawn_failure(
-    mocker: MockerFixture, error: Exception
+    mock_spawn: MagicMock, error: Exception
 ) -> None:
     """Verify that if ssh can't start there is nothing to close and False is returned."""
-    mocker.patch.object(device_actions.pexpect, "spawn", side_effect=error)
+    mock_spawn.side_effect = error
     assert not device_actions._invoke_phone_reboot(
         "192.168.1.50", "test-user", "test-pass"
     )
 
 
-def test_invoke_phone_reboot_session_error(mocker: MockerFixture) -> None:
+def test_invoke_phone_reboot_session_error(mock_spawn: MagicMock) -> None:
     """Other pexpect errors mid-session return False and still close ssh."""
     child = _child([pexpect.ExceptionPexpect("read failed")])
-    mocker.patch.object(device_actions.pexpect, "spawn", return_value=child)
+    mock_spawn.return_value = child
     assert not device_actions._invoke_phone_reboot(
         "192.168.1.50", "test-user", "test-pass"
     )
@@ -201,12 +248,12 @@ def test_invoke_phone_reboot_session_error(mocker: MockerFixture) -> None:
 
 
 def test_invoke_phone_reboot_ignores_close_errors(
-    mocker: MockerFixture,
+    mock_spawn: MagicMock,
 ) -> None:
     """Verify a failure while closing ssh doesn't hide a successful reboot."""
     child = _child([0, 0, 0, 0, 0])
     child.close.side_effect = pexpect.ExceptionPexpect("could not terminate")
-    mocker.patch.object(device_actions.pexpect, "spawn", return_value=child)
+    mock_spawn.return_value = child
     assert device_actions._invoke_phone_reboot(
         "192.168.1.50", "test-user", "test-pass"
     )
@@ -235,7 +282,6 @@ def test_reboot_phone_requires_credentials(
 ) -> None:
     """Verify missing or empty credentials fail before any phone is contacted."""
     monkeypatch.setenv("ASTERISK_CLI_PHONE_SSH_USER", user)
-    get_settings.cache_clear()
     monkeypatch.setenv("ASTERISK_CLI_PHONE_SSH_PASS", password)
     get_settings.cache_clear()
     mocker.patch(
@@ -249,27 +295,26 @@ def test_reboot_phone_requires_credentials(
     mock_invoke.assert_not_called()
 
 
-def test_is_asterisk_running_true(mocker: MockerFixture) -> None:
-    """Verify is asterisk running true."""
-    mocker.patch("shutil.which", return_value="/usr/bin/pgrep")
-    mock_run = mocker.patch("subprocess.run")
-    mock_run.return_value.returncode = 0
+@pytest.mark.parametrize(("returncode", "expected"), [(0, True), (1, False)])
+def test_is_asterisk_running(
+    patch_module: Callable[..., None],
+    mock_run: MagicMock,
+    returncode: int,
+    expected: bool,
+) -> None:
+    """Verify pgrep's exit code decides whether Asterisk is running."""
+    _which(patch_module, "/usr/bin/pgrep")
+    mock_run.return_value.returncode = returncode
 
-    assert device_actions._is_asterisk_running() is True
-
-
-def test_is_asterisk_running_false(mocker: MockerFixture) -> None:
-    """Verify is asterisk running false."""
-    mocker.patch("shutil.which", return_value="/usr/bin/pgrep")
-    mock_run = mocker.patch("subprocess.run")
-    mock_run.return_value.returncode = 1
-
-    assert device_actions._is_asterisk_running() is False
+    assert device_actions._is_asterisk_running() is expected
+    assert mock_run.call_args.args[0] == ["/usr/bin/pgrep", "-x", "asterisk"]
 
 
-def test_is_asterisk_running_missing_pgrep(mocker: MockerFixture) -> None:
+def test_is_asterisk_running_missing_pgrep(
+    patch_module: Callable[..., None],
+) -> None:
     """Verify is asterisk running missing pgrep."""
-    mocker.patch("shutil.which", return_value=None)
+    _which(patch_module, None)
 
     with pytest.raises(
         AsteriskCliError, match="The 'pgrep' command was not found"
@@ -277,20 +322,20 @@ def test_is_asterisk_running_missing_pgrep(mocker: MockerFixture) -> None:
         device_actions._is_asterisk_running()
 
 
-def test_is_asterisk_running_oserror(mocker: MockerFixture) -> None:
+def test_is_asterisk_running_oserror(
+    patch_module: Callable[..., None], mock_run: MagicMock
+) -> None:
     """Verify is asterisk running oserror."""
-    mocker.patch("shutil.which", return_value="/usr/bin/pgrep")
-    mocker.patch("subprocess.run", side_effect=OSError("Execution error"))
+    _which(patch_module, "/usr/bin/pgrep")
+    mock_run.side_effect = OSError("Execution error")
 
     with pytest.raises(AsteriskCliError, match="Failed to execute pgrep"):
         device_actions._is_asterisk_running()
 
 
-def test_reload_asterisk_module_success(mocker: MockerFixture) -> None:
+@pytest.mark.usefixtures("asterisk_installed")
+def test_reload_asterisk_module_success(mock_run: MagicMock) -> None:
     """Verify reload asterisk module success."""
-    mocker.patch("shutil.which", return_value="/usr/sbin/asterisk")
-    mock_run = mocker.patch("subprocess.run")
-
     device_actions.reload_asterisk_module("sip reload", "SIP configuration")
     mock_run.assert_called_once_with(
         ["/usr/sbin/asterisk", "-rx", "sip reload"],
@@ -300,9 +345,11 @@ def test_reload_asterisk_module_success(mocker: MockerFixture) -> None:
     )
 
 
-def test_reload_asterisk_module_missing_binary(mocker: MockerFixture) -> None:
+def test_reload_asterisk_module_missing_binary(
+    patch_module: Callable[..., None],
+) -> None:
     """Verify reload asterisk module missing binary."""
-    mocker.patch("shutil.which", return_value=None)
+    _which(patch_module, None)
 
     with pytest.raises(
         AsteriskCliError, match="The 'asterisk' command was not found"
@@ -312,10 +359,9 @@ def test_reload_asterisk_module_missing_binary(mocker: MockerFixture) -> None:
         )
 
 
-def test_reload_asterisk_module_failure(mocker: MockerFixture) -> None:
+@pytest.mark.usefixtures("asterisk_installed")
+def test_reload_asterisk_module_failure(mock_run: MagicMock) -> None:
     """Verify reload asterisk module failure."""
-    mocker.patch("shutil.which", return_value="/usr/sbin/asterisk")
-    mock_run = mocker.patch("subprocess.run")
     mock_run.side_effect = subprocess.CalledProcessError(
         1, "cmd", stderr="Reload error"
     )
@@ -361,13 +407,12 @@ def test_reload_asterisk_not_running(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_active_calls_parsing(mocker: MockerFixture) -> None:
+def test_get_active_calls_parsing(mock_run: MagicMock) -> None:
     """Verify get active calls parsing."""
     raw_output = (
         "SIP/SEP112233445566-00000001!default!1001!1!Up!Dial!SIP/SEP2!1002!Alice!!DOCUMENTATION!120!SIP/SEP2-00000002\n"
         "invalid!line\n"
     )
-    mock_run = mocker.patch("subprocess.run")
     mock_run.return_value.stdout = raw_output
 
     calls = device_actions.get_active_calls()
@@ -380,34 +425,27 @@ def test_get_active_calls_parsing(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_active_calls_called_process_error(mocker: MockerFixture) -> None:
+def test_get_active_calls_called_process_error(mock_run: MagicMock) -> None:
     """Verify get active calls called process error."""
-    mocker.patch(
-        "subprocess.run",
-        side_effect=subprocess.CalledProcessError(1, "cmd"),
-    )
+    mock_run.side_effect = subprocess.CalledProcessError(1, "cmd")
     assert device_actions.get_active_calls() == []
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_active_calls_file_not_found(mocker: MockerFixture) -> None:
+def test_get_active_calls_file_not_found(mock_run: MagicMock) -> None:
     """Verify get active calls file not found."""
-    mocker.patch(
-        "subprocess.run",
-        side_effect=FileNotFoundError("Not found"),
-    )
+    mock_run.side_effect = FileNotFoundError("Not found")
     assert device_actions.get_active_calls() == []
 
 
 @pytest.mark.usefixtures("asterisk_installed")
-def test_get_active_calls_empty_line(mocker: MockerFixture) -> None:
+def test_get_active_calls_empty_line(mock_run: MagicMock) -> None:
     """Verify get active calls empty line."""
     raw_output = (
         "SIP/SEP112233445566-00000001!default!1001!1!Up!Dial!SIP/SEP2!1002!Alice!!DOCUMENTATION!120!SIP/SEP2-00000002\n"
         "\n"  # Creates an explicitly empty string when split by \n
         "SIP/SEP223344556677-00000002!default!1002!1!Up!Dial!SIP/SEP1!1001!Bob!!DOCUMENTATION!120!\n"
     )
-    mock_run = mocker.patch("subprocess.run")
     mock_run.return_value.stdout = raw_output
     calls = device_actions.get_active_calls()
 
@@ -479,24 +517,26 @@ def test_reboot_phone_rejects_invalid_extension(mocker: MockerFixture) -> None:
     mock_search.assert_not_called()
 
 
-def test_asterisk_binary_found(mocker: MockerFixture) -> None:
+def test_asterisk_binary_found(patch_module: Callable[..., None]) -> None:
     """Verify the full path from ``shutil.which`` is returned."""
-    mocker.patch.object(
-        device_actions.shutil, "which", return_value="/usr/sbin/asterisk"
-    )
+    _which(patch_module, "/usr/sbin/asterisk")
     assert device_actions._asterisk_binary() == "/usr/sbin/asterisk"
 
 
-def test_get_ip_address_without_asterisk(mocker: MockerFixture) -> None:
+def test_get_ip_address_without_asterisk(
+    patch_module: Callable[..., None], mock_run: MagicMock
+) -> None:
     """Verify a missing asterisk command is reported, not a raw FileNotFoundError."""
-    mocker.patch.object(device_actions.shutil, "which", return_value=None)
-    mock_run = mocker.patch.object(device_actions.subprocess, "run")
+    _which(patch_module, None)
     with pytest.raises(AsteriskCliError, match="'asterisk' command was not"):
         device_actions._get_ip_address("112233445566")
     mock_run.assert_not_called()
 
 
-def test_get_active_calls_without_asterisk(mocker: MockerFixture) -> None:
+def test_get_active_calls_without_asterisk(
+    patch_module: Callable[..., None], mock_run: MagicMock
+) -> None:
     """Verify the live calls view shows nothing instead of crashing."""
-    mocker.patch.object(device_actions.shutil, "which", return_value=None)
+    _which(patch_module, None)
     assert device_actions.get_active_calls() == []
+    mock_run.assert_not_called()

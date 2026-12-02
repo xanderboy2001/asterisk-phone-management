@@ -2,6 +2,7 @@
 
 import importlib.util
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -155,8 +156,8 @@ def test_main_release_needs_new_version() -> None:
     assert cv.main(["--release"]) == 1  # 0.2.0 after 0.3.0
 
 
-def test_release_tags_without_git(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_release_tags_without_git(patch_module: Callable[..., None]) -> None:
     """Verify a clear error is raised when git is missing."""
-    monkeypatch.setattr(cv.shutil, "which", lambda _name: None)
+    patch_module(cv, "shutil", which=lambda _name: None)
     with pytest.raises(RuntimeError, match="git is not installed"):
         cv.release_tags()
