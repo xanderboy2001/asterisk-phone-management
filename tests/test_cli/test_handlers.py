@@ -1,12 +1,14 @@
 """Unit tests for CLI user command handlers."""
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 from pytest_mock import MockerFixture
 
+from asterisk_phone_management.cli import handlers
 from asterisk_phone_management.cli.handlers import (
     handle_edit_caller_id,
     handle_reboot_phone,
@@ -80,6 +82,18 @@ PHONE = Phone(
 
 
 @pytest.fixture
+def mock_confirm(patch_module: Callable[..., None]) -> MagicMock:
+    """Replace ``questionary.confirm`` as seen by handlers.py only.
+
+    Returns:
+        The mock that stands in for ``questionary.confirm``.
+    """
+    confirm = MagicMock()
+    patch_module(handlers, "questionary", confirm=confirm)
+    return confirm
+
+
+@pytest.fixture
 def register_inputs(mocker: MockerFixture) -> None:
     """Answer the register prompts and hide the summary table."""
     mocker.patch(f"{HANDLERS}.read_extension", return_value="1001")
@@ -131,10 +145,12 @@ def test_handle_register_phone_declined(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("register_inputs")
-def test_handle_register_phone_ctrl_c(mocker: MockerFixture) -> None:
+def test_handle_register_phone_ctrl_c(
+    mocker: MockerFixture, mock_confirm: MagicMock
+) -> None:
     """Ctrl+C at the confirmation cancels without registering."""
     mocker.patch(f"{HANDLERS}.prompt_use_voicemail", return_value=False)
-    mocker.patch("questionary.confirm").return_value.ask.return_value = None
+    mock_confirm.return_value.ask.return_value = None
     mock_register = mocker.patch(f"{HANDLERS}.register_phone")
 
     with pytest.raises(KeyboardInterrupt):
@@ -402,11 +418,17 @@ def test_handle_edit_caller_id_multiple_matches_prompts(
     mock_prompt = mocker.patch(
         "asterisk_phone_management.cli.handlers.prompt_select_caller_id",
     )
-    mocker.patch("asterisk_phone_management.cli.handlers.edit_caller_id")
+    mock_edit = mocker.patch(
+        "asterisk_phone_management.cli.handlers.edit_caller_id"
+    )
 
     handle_edit_caller_id()
 
-    mock_prompt.assert_called_once()
+    matches = mock_prompt.call_args.args[0]
+    assert [m.line_number for m in matches] == [5, 10]
+    mock_edit.assert_called_once_with(
+        mock_prompt.return_value, '"New Name" <1001>'
+    )
 
 
 FORWARDING_USER = CallForwardingDefinition(
@@ -429,13 +451,14 @@ def forwarding_user(mocker: MockerFixture) -> None:
 )
 def test_handle_toggle_call_forwarding(
     mocker: MockerFixture,
+    mock_confirm: MagicMock,
     caplog: pytest.LogCaptureFixture,
     enabled: bool,
     action: str,
 ) -> None:
     """Verify confirming toggles in the right direction without debug noise."""
     mocker.patch(f"{HANDLERS}.forwarding_enabled", return_value=enabled)
-    mocker.patch("questionary.confirm").return_value.ask.return_value = True
+    mock_confirm.return_value.ask.return_value = True
     mock_toggle = mocker.patch(
         f"{HANDLERS}.toggle_call_forwarding", autospec=True
     )
@@ -449,10 +472,12 @@ def test_handle_toggle_call_forwarding(
 
 
 @pytest.mark.usefixtures("forwarding_user")
-def test_handle_toggle_call_forwarding_declined(mocker: MockerFixture) -> None:
+def test_handle_toggle_call_forwarding_declined(
+    mocker: MockerFixture, mock_confirm: MagicMock
+) -> None:
     """Answering No changes nothing."""
     mocker.patch(f"{HANDLERS}.forwarding_enabled", return_value=False)
-    mocker.patch("questionary.confirm").return_value.ask.return_value = False
+    mock_confirm.return_value.ask.return_value = False
     mock_toggle = mocker.patch(f"{HANDLERS}.toggle_call_forwarding")
 
     handle_toggle_call_forwarding()

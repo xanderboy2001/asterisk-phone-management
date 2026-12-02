@@ -212,7 +212,7 @@ def test_validate_vm_field(value: str, expected: bool) -> None:
 
 def test_ensure_valid_passes_on_true() -> None:
     """Verify a True result does not raise."""
-    ensure_valid(result=True)
+    assert ensure_valid(result=True) is None
 
 
 def test_ensure_valid_raises_message() -> None:

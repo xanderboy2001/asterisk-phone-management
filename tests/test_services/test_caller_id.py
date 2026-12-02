@@ -10,6 +10,7 @@ from asterisk_phone_management.core.exceptions import (
     FileTransactionError,
 )
 from asterisk_phone_management.schemas.models import ConfigMatch
+from asterisk_phone_management.services import caller_id
 from asterisk_phone_management.services.caller_id import (
     _apply_caller_id_updates,
     edit_caller_id,
@@ -106,7 +107,6 @@ def test_apply_caller_id_updates_all_or_nothing() -> None:
     assert lines == original
 
 
-@pytest.mark.usefixtures("mock_asterisk_env")
 def test_edit_caller_id_success(mock_asterisk_env: dict[str, Path]) -> None:
     """Test edit_caller_id updates caller ID in sip.conf."""
     sip_conf = mock_asterisk_env["sip_conf"]
@@ -133,28 +133,33 @@ def test_edit_caller_id_success(mock_asterisk_env: dict[str, Path]) -> None:
     )
 
 
-def test_edit_caller_id_empty_targets() -> None:
-    """Test edit_caller_id returns early with empty targets."""
+def test_edit_caller_id_empty_targets(
+    mock_asterisk_env: dict[str, Path],
+) -> None:
+    """Verify no targets means no backup and no write."""
+    sip_conf = mock_asterisk_env["sip_conf"]
+    before = sip_conf.read_text(encoding="utf-8")
+
     edit_caller_id([], '"New" <1001>')
 
+    assert sip_conf.read_text(encoding="utf-8") == before
+    assert list(mock_asterisk_env["backup_dir"].iterdir()) == []
 
-@pytest.mark.usefixtures("mock_asterisk_env")
+
 def test_edit_caller_id_file_error(
     mock_asterisk_env: dict[str, Path], mocker: MockerFixture
 ) -> None:
-    """Test edit_caller_id raises on file write error."""
+    """Verify a failed write is FileTransactionError and sip.conf is kept."""
     sip_conf = mock_asterisk_env["sip_conf"]
     sip_conf.write_text(
         "[general]\ncallerid=test\n",
         encoding="utf-8",
     )
-
-    mocker.patch(
-        "pathlib.Path.read_text",
-        side_effect=OSError("Read error"),
+    mocker.patch.object(
+        caller_id, "atomic_write_text", side_effect=OSError("Write error")
     )
 
-    with pytest.raises(FileTransactionError):
+    with pytest.raises(FileTransactionError, match="Write error"):
         edit_caller_id(
             [
                 ConfigMatch(
@@ -165,6 +170,10 @@ def test_edit_caller_id_file_error(
             ],
             '"New" <1001>',
         )
+
+    assert sip_conf.read_text(encoding="utf-8") == (
+        "[general]\ncallerid=test\n"
+    )
 
 
 @pytest.mark.parametrize(

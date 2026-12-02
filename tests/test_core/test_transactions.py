@@ -66,32 +66,6 @@ def test_config_transaction_success(
     assert sip_conf.read_text(encoding="utf-8") == "modified content"
 
 
-def test_config_transaction_rollback_on_exception(
-    mock_asterisk_env: dict[str, Path],
-) -> None:
-    """Verify config transaction rollback on exception."""
-    sip_conf = mock_asterisk_env["sip_conf"]
-    original_content = sip_conf.read_text(encoding="utf-8")
-
-    with pytest.raises(RuntimeError, match="Simulated error"):
-        _corrupt_then_fail(sip_conf)
-
-    assert sip_conf.read_text(encoding="utf-8") == original_content
-
-
-def test_config_transaction_backup_failure_raises_exception(
-    tmp_path: Path,
-) -> None:
-    """Verify config transaction backup failure raises exception."""
-    non_existent_file = tmp_path / "missing.conf"
-
-    with (
-        pytest.raises(FileTransactionError, match="Backup failed for"),
-        ConfigTransaction((non_existent_file,)),
-    ):
-        pass
-
-
 def test_config_transaction_rollback_os_error_handling(
     mock_asterisk_env: dict[str, Path],
     mocker: MockerFixture,
@@ -165,8 +139,8 @@ def _assert_lock_free(sip_conf: Path) -> None:
     Args:
         sip_conf: Any file to protect in the probe transaction.
     """
-    with ConfigTransaction((sip_conf,), lock_timeout=0):
-        pass
+    with ConfigTransaction((sip_conf,), lock_timeout=0) as transaction:
+        assert transaction._lock_fd is not None
 
 
 @pytest.mark.usefixtures("held_lock")
@@ -280,6 +254,7 @@ def test_transaction_release_without_lock_is_harmless(
     """Releasing when no lock is held does nothing and doesn't raise."""
     transaction = ConfigTransaction((mock_asterisk_env["sip_conf"],))
     transaction._release_lock()
+    assert transaction._lock_fd is None
     _assert_lock_free(mock_asterisk_env["sip_conf"])
 
 

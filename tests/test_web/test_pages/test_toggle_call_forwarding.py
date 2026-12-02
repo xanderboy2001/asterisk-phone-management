@@ -88,26 +88,6 @@ async def test_toggle_cancel(
     mock_toggle.assert_not_called()
 
 
-async def test_toggle_failure_is_reported(
-    user: User, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Verify a service error is shown to the user."""
-    monkeypatch.setattr(
-        forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
-    )
-    monkeypatch.setattr(
-        forwarding_page,
-        "toggle_call_forwarding",
-        MagicMock(side_effect=AsteriskCliError("line changed")),
-    )
-
-    await _submit(user)
-    await user.should_see(marker="confirm-yes")
-    user.find(marker="confirm-yes").click()
-
-    await user.should_see("Failed to enable call forwarding")
-
-
 @pytest.mark.usefixtures("expect_error_log")
 async def test_toggle_unexpected_error_is_reported(
     user: User, monkeypatch: pytest.MonkeyPatch
@@ -184,7 +164,7 @@ async def test_toggle_reloads_dialplan(
 async def test_toggle_failure_does_not_reload(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """Verify a failed toggle doesn't reload Asterisk."""
+    """Verify a failed toggle is reported and doesn't reload Asterisk."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
     )
@@ -196,7 +176,9 @@ async def test_toggle_failure_does_not_reload(
     await _submit(user)
     await user.should_see(marker="confirm-yes")
     user.find(marker="confirm-yes").click()
-    await user.should_see("Failed to enable call forwarding")
+    await user.should_see(
+        "Failed to enable call forwarding for Buzz Lightyear: line changed"
+    )
     mock_reload.assert_not_called()
 
 

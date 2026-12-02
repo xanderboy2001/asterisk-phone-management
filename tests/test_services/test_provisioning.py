@@ -3,6 +3,7 @@
 import logging
 import re
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import ValidationError
@@ -15,6 +16,7 @@ from asterisk_phone_management.core.exceptions import (
 )
 from asterisk_phone_management.core.settings import get_settings
 from asterisk_phone_management.schemas.models import Phone, Voicemail
+from asterisk_phone_management.services import provisioning
 from asterisk_phone_management.services.provisioning import (
     _cleanup_created_files,
     _patch_file,
@@ -57,34 +59,36 @@ def test_remove_cnf_xml_invalid_extension(tmp_path: Path) -> None:
         _remove_cnf_xml(target)
 
 
-def test_remove_cnf_xml_permission_error(
-    tmp_path: Path, mocker: MockerFixture
-) -> None:
-    """Verify remove cnf xml permission error."""
-    target = tmp_path / "SEP112233445566.cnf.xml"
-    target.write_text("content", encoding="utf-8")
+def _xml_path_failing_unlink(error: OSError) -> MagicMock:
+    """Build a .cnf.xml path double whose ``unlink`` raises.
 
-    mocker.patch.object(
-        Path, "unlink", side_effect=PermissionError("Permission error")
-    )
+    Args:
+        error: The exception ``unlink`` raises.
 
-    with pytest.raises(
-        AsteriskCliError, match="Invalid permissions to delete"
-    ):
+    Returns:
+        The path double.
+    """
+    target = MagicMock(spec=Path)
+    target.suffixes = [".cnf", ".xml"]
+    target.unlink.side_effect = error
+    return target
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (PermissionError("Permission error"), "Invalid permissions to delete"),
+        (OSError("OS error"), "OS error when deleting"),
+    ],
+)
+def test_remove_cnf_xml_unlink_error(error: OSError, message: str) -> None:
+    """Verify a failed delete is reported as FileTransactionError."""
+    target = _xml_path_failing_unlink(error)
+
+    with pytest.raises(FileTransactionError, match=message):
         _remove_cnf_xml(target)
 
-
-def test_remove_cnf_xml_os_error(
-    tmp_path: Path, mocker: MockerFixture
-) -> None:
-    """Verify remove cnf xml os error."""
-    target = tmp_path / "SEP112233445566.cnf.xml"
-    target.write_text("content", encoding="utf-8")
-
-    mocker.patch.object(Path, "unlink", side_effect=OSError("OS error"))
-
-    with pytest.raises(AsteriskCliError, match="OS error when deleting"):
-        _remove_cnf_xml(target)
+    target.unlink.assert_called_once_with()
 
 
 def test_provision_phone_flow(
@@ -114,20 +118,27 @@ def test_provision_phone_flow(
     assert created_xml.exists()
 
 
-@pytest.mark.usefixtures("mock_asterisk_env")
 def test_provision_phone_error_cleans_up(
+    mock_asterisk_env: dict[str, Path],
     sample_phone: Phone,
     mocker: MockerFixture,
 ) -> None:
-    """Verify provision phone error cleans up."""
-    mocker.patch(
-        "asterisk_phone_management.services.provisioning._patch_file",
-        side_effect=OSError("Disk full"),
+    """Verify a failed write removes the new .cnf.xml and rolls back configs."""
+    before = _snapshot(mock_asterisk_env)
+    mocker.patch.object(
+        provisioning, "_patch_file", side_effect=OSError("Disk full")
     )
     with pytest.raises(
         AsteriskServiceError, match="File system error during registration"
     ):
         _provision_phone(sample_phone, None)
+
+    new_xml = (
+        mock_asterisk_env["tftp_dir"]
+        / f"SEP{sample_phone.mac_address}.cnf.xml"
+    )
+    assert not new_xml.exists()
+    assert _snapshot(mock_asterisk_env) == before
 
 
 def test_provision_phone_does_not_log_secrets(
@@ -137,9 +148,11 @@ def test_provision_phone_does_not_log_secrets(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Debug logs never contain the SIP secret or voicemail details."""
-    del mock_asterisk_env
     with caplog.at_level(logging.DEBUG):
         _provision_phone(sample_phone, sample_voicemail)
+
+    sip = mock_asterisk_env["sip_conf"].read_text(encoding="utf-8")
+    assert _secret_for(sip, sample_phone.mac_address) not in caplog.text
     assert "secret=" not in caplog.text
     assert sample_voicemail.email not in caplog.text
 
@@ -227,28 +240,30 @@ def test_remove_phone_normalizes_mac(
 
 
 def test_cleanup_created_files_os_error(
-    tmp_path: Path, mocker: MockerFixture
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verify cleanup created files os error."""
-    orphaned_file = tmp_path / "test.xml"
-    orphaned_file.write_text("data", encoding="utf-8")
-    mocker.patch.object(Path, "unlink", side_effect=OSError("Delete error"))
+    """Verify a file that can't be deleted is logged, not raised."""
+    orphaned_file = _xml_path_failing_unlink(OSError("Delete error"))
+    orphaned_file.exists.return_value = True
 
     _cleanup_created_files([orphaned_file])
 
+    orphaned_file.unlink.assert_called_once_with()
+    assert "Failed to remove orphaned file" in caplog.text
+    assert "Delete error" in caplog.text
+
 
 def test_replace_mac_in_file_no_matches_warning(
-    tmp_path: Path, mocker: MockerFixture
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Verify replace mac in file no matches warning."""
+    """Verify a file without the old MAC is left alone, with a warning."""
     file_path = tmp_path / "sip.conf"
     file_path.write_text("no matching mac here", encoding="utf-8")
-    mock_log = mocker.patch(
-        "asterisk_phone_management.services.provisioning.log.warning"
-    )
 
     _replace_mac_in_file(file_path, "112233445566", "AABBCCDDEEFF")
-    mock_log.assert_called_once()
+
+    assert file_path.read_text(encoding="utf-8") == "no matching mac here"
+    assert "No occurrences of 112233445566 found in sip.conf" in caplog.text
 
 
 @pytest.mark.usefixtures("mock_asterisk_env")
@@ -498,9 +513,9 @@ def test_replace_phone_backup_fails(
 ) -> None:
     """Verify a backup failure at transaction start still removes the new XML."""
     before = _snapshot(mock_asterisk_env)
-    mocker.patch(
-        f"{PROVISIONING}.ConfigTransaction.__enter__",
-        side_effect=FileTransactionError("Backup failed"),
+    transaction = mocker.patch.object(provisioning, "ConfigTransaction")
+    transaction.return_value.__enter__.side_effect = FileTransactionError(
+        "Backup failed"
     )
     with pytest.raises(AsteriskServiceError, match="Backup failed"):
         replace_phone(EXISTING, NEW_MAC)
@@ -647,18 +662,28 @@ def test_provisioning_never_writes_in_place(
     mock_asterisk_env: dict[str, Path],
     sample_phone: Phone,
     sample_voicemail: Voicemail,
-    mocker: MockerFixture,
 ) -> None:
-    """Register, replace, and remove only write through atomic_write_text."""
-    del mock_asterisk_env
-    mocker.patch.object(
-        Path,
-        "write_text",
-        side_effect=AssertionError("use atomic_write_text"),
-    )
+    """Register and remove replace config files instead of editing them.
+
+    Each config file gets a second hard link first. Writing in place
+    would change what the link shows too; an atomic rename leaves the
+    link pointing at the old contents.
+    """
+    links: dict[Path, str] = {}
+    for key in ("sip_conf", "ext_conf", "vm_conf"):
+        conf = mock_asterisk_env[key]
+        link = conf.with_name(f"{conf.name}.link")
+        link.hardlink_to(conf)
+        links[link] = conf.read_text(encoding="utf-8")
+    sip_conf = mock_asterisk_env["sip_conf"]
+    header = f"[SEP{sample_phone.mac_address}]"
 
     _provision_phone(sample_phone, sample_voicemail)
+    assert header in sip_conf.read_text(encoding="utf-8")
     remove_phone(sample_phone)
+    assert header not in sip_conf.read_text(encoding="utf-8")
+
+    assert {link: link.read_text(encoding="utf-8") for link in links} == links
 
 
 # --- F-04: SIP secrets are random, never SEP<MAC> ---
@@ -730,19 +755,6 @@ def test_provisioned_phones_get_different_secrets(
     assert _secret_for(sip, first.mac_address) != _secret_for(
         sip, second.mac_address
     )
-
-
-def test_provision_phone_does_not_log_secret_value(
-    mock_asterisk_env: dict[str, Path],
-    sample_phone: Phone,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """Verify the generated secret never appears in the log."""
-    with caplog.at_level(logging.DEBUG):
-        _provision_phone(sample_phone, None)
-
-    sip = mock_asterisk_env["sip_conf"].read_text(encoding="utf-8")
-    assert _secret_for(sip, sample_phone.mac_address) not in caplog.text
 
 
 @pytest.mark.parametrize("template", ["missing", "no-placeholder"])
@@ -926,16 +938,6 @@ def test_legacy_mode_replace_keeps_old_behaviour(
     sip = mock_asterisk_env["sip_conf"].read_text(encoding="utf-8")
     assert _secret_for(sip, NEW_MAC) == f"SEP{NEW_MAC}"
     assert _xml_secret(_new_xml(mock_asterisk_env)) == f"SEP{NEW_MAC}"
-
-
-@pytest.mark.parametrize("mode", ["MAC", " mac ", "Random"])
-def test_secret_mode_ignores_case_and_spaces(
-    monkeypatch: pytest.MonkeyPatch, mode: str
-) -> None:
-    """Verify the setting is trimmed and case-insensitive."""
-    monkeypatch.setenv("ASTERISK_CLI_SIP_SECRET_MODE", mode)
-    get_settings.cache_clear()
-    assert get_settings().sip_secret_mode == mode.strip().lower()
 
 
 def test_invalid_secret_mode_changes_nothing(

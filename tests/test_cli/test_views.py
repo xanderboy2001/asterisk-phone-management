@@ -2,6 +2,7 @@
 
 import pytest
 from pytest_mock import MockerFixture
+from rich.console import Console
 from rich.table import Table
 
 from asterisk_phone_management.cli import views
@@ -59,11 +60,49 @@ def test_generate_call_table_with_calls(
     assert table_no_name.row_count == 1
 
 
+@pytest.fixture
+def wide_console(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Print plain text wide enough that no table cell wraps."""
+    monkeypatch.setattr(
+        views, "console", Console(width=200, color_system=None)
+    )
+
+
+@pytest.mark.usefixtures("wide_console")
 def test_print_phone_table_renders(
-    sample_phone: Phone, sample_voicemail: Voicemail
+    sample_phone: Phone,
+    sample_voicemail: Voicemail,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Verify print phone table renders."""
+    """Verify every phone and voicemail value is printed under its header."""
     print_phone_table(sample_phone, sample_voicemail)
+
+    out = capsys.readouterr().out
+    for text in (
+        "Extension",
+        "MAC Address",
+        "Caller ID",
+        "Voicemail Name",
+        "Voicemail Email",
+        sample_phone.extension,
+        sample_phone.mac_address,
+        sample_phone.caller_id,
+        sample_voicemail.name,
+        sample_voicemail.email,
+    ):
+        assert text in out
+
+
+@pytest.mark.usefixtures("wide_console")
+def test_print_phone_table_without_voicemail(
+    sample_phone: Phone, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify the voicemail columns are left out when there is no voicemail."""
+    print_phone_table(sample_phone)
+
+    out = capsys.readouterr().out
+    assert sample_phone.mac_address in out
+    assert "Voicemail" not in out
 
 
 def test_view_active_calls_keyboard_interrupt(

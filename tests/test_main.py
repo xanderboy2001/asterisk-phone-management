@@ -1,10 +1,14 @@
 """Unit tests for main function."""
 
+import logging
+from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from pytest_mock import MockerFixture
 
+from asterisk_phone_management import main as main_module
 from asterisk_phone_management.core.exceptions import AsteriskCliError
 from asterisk_phone_management.core.settings import get_settings
 from asterisk_phone_management.main import (
@@ -12,6 +16,18 @@ from asterisk_phone_management.main import (
     ensure_required_paths,
     main,
 )
+
+
+@pytest.fixture
+def mock_select(patch_module: Callable[..., None]) -> MagicMock:
+    """Replace the menu prompt, ``questionary.select``, for main.py only.
+
+    Returns:
+        The mock that stands in for ``questionary.select``.
+    """
+    select = MagicMock()
+    patch_module(main_module, "questionary", select=select)
+    return select
 
 
 def test_parse_args_default() -> None:
@@ -27,9 +43,13 @@ def test_parse_args_verbose() -> None:
 
 
 @pytest.mark.usefixtures("mock_asterisk_env")
-def test_ensure_required_paths_success() -> None:
-    """Verify ensure required paths success."""
+def test_ensure_required_paths_success(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Verify nothing is reported missing when every file exists."""
     ensure_required_paths()
+
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
 def test_ensure_required_paths_missing(
@@ -84,7 +104,9 @@ def test_main_missing_files_exits(
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_main_menu_loop_execution(
-    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+    mocker: MockerFixture,
+    mock_select: MagicMock,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Verify every kind of error is handled and the menu keeps running (F-16)."""
     mocker.patch("asterisk_phone_management.main.ensure_required_paths")
@@ -102,7 +124,6 @@ def test_main_menu_loop_execution(
         side_effect=Exception("Unknown execution error")
     )
 
-    mock_select = mocker.patch("questionary.select")
     mock_select.return_value.ask.side_effect = [
         action_normal,
         action_keyboard_interrupt,
@@ -122,26 +143,31 @@ def test_main_menu_loop_execution(
     assert "Unknown execution error" in caplog.text
 
 
-def test_main_menu_cancelled_none(mocker: MockerFixture) -> None:
-    """Verify main menu cancelled none."""
+def test_main_menu_cancelled_none(
+    mocker: MockerFixture, mock_select: MagicMock
+) -> None:
+    """Verify Ctrl+C at the menu (None) exits after one prompt."""
     mocker.patch("asterisk_phone_management.main.ensure_required_paths")
     mocker.patch(
         "asterisk_phone_management.main._parse_args",
         return_value=mocker.MagicMock(verbose=False),
     )
-    mock_select = mocker.patch("questionary.select")
     mock_select.return_value.ask.return_value = None
+
     main()
 
+    mock_select.return_value.ask.assert_called_once_with()
 
-def test_main_menu_keyboard_interrupt(mocker: MockerFixture) -> None:
+
+def test_main_menu_keyboard_interrupt(
+    mocker: MockerFixture, mock_select: MagicMock
+) -> None:
     """Verify main menu keyboard interrupt."""
     mocker.patch("asterisk_phone_management.main.ensure_required_paths")
     mocker.patch(
         "asterisk_phone_management.main._parse_args",
         return_value=mocker.MagicMock(verbose=False),
     )
-    mock_select = mocker.patch("questionary.select")
     mock_select.return_value.ask.side_effect = KeyboardInterrupt
     with pytest.raises(KeyboardInterrupt):
         main()
@@ -150,6 +176,7 @@ def test_main_menu_keyboard_interrupt(mocker: MockerFixture) -> None:
 def test_main_invalid_settings_exits_cleanly(
     monkeypatch: pytest.MonkeyPatch,
     mocker: MockerFixture,
+    mock_select: MagicMock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Verify invalid configuration stops startup before the menu is opened."""
@@ -159,9 +186,8 @@ def test_main_invalid_settings_exits_cleanly(
         "asterisk_phone_management.main._parse_args",
         return_value=mocker.MagicMock(verbose=False),
     )
-    menu = mocker.patch("questionary.select")
     with pytest.raises(SystemExit) as error:
         main()
     assert error.value.code == 1
     assert "sip_secret_mode" in caplog.text
-    menu.assert_not_called()
+    mock_select.assert_not_called()

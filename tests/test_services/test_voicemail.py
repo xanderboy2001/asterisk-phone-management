@@ -12,20 +12,6 @@ from asterisk_phone_management.services import voicemail as voicemail_module
 from asterisk_phone_management.services.voicemail import reset_vm_password
 
 
-def test_reset_vm_password_success(mock_asterisk_env: dict[str, Path]) -> None:
-    """Verify voicemail password reset replaces PIN in voicemail.conf.
-
-    Args:
-        mock_asterisk_env: Environment fixture providing mock file paths.
-    """
-    vm_conf = mock_asterisk_env["vm_conf"]
-
-    reset_vm_password("1001", "5678")
-
-    updated_content = vm_conf.read_text(encoding="utf-8")
-    assert "1001 = 5678," in updated_content
-
-
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_reset_vm_password_extension_not_found() -> None:
     """Verify reset_vm_password raises AsteriskCliError for missing mailbox."""
