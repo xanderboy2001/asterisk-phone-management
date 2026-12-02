@@ -5,7 +5,7 @@ import re
 import shutil
 
 # Device actions intentionally invoke trusted local system utilities.
-import subprocess
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
 from dataclasses import dataclass
 
 import pexpect
@@ -89,7 +89,7 @@ def _get_ip_address(mac_address: str) -> str:
     asterisk_path = _asterisk_binary()
     try:
         # Asterisk is resolved 1st and receives argv directly without a shell
-        output = subprocess.run(
+        output = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
             [asterisk_path, "-rx", f"sip show peer {sep_mac}"],
             capture_output=True,
             text=True,
@@ -108,7 +108,7 @@ def _get_ip_address(mac_address: str) -> str:
 
     # Asterisk reports 0.0.0.0 for a peer that isn't registered.
     # Asterisk uses 0.0.0.0 as unregistered-peer sentinel, not a bind address.
-    if not ip_address or ip_address == "0.0.0.0":
+    if not ip_address or ip_address == "0.0.0.0":  # ruff: ignore[hardcoded-bind-all-interfaces]
         msg = f"Could not resolve an IP address for {sep_mac}."
         log.error(msg)
         raise DeviceCommunicationError(msg)
@@ -278,7 +278,7 @@ def _is_asterisk_running() -> bool:
 
     try:
         # pgrep is resolved 1st and receives fixed arguments without a shell
-        result = subprocess.run(
+        result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
             [pgrep_path, "-x", "asterisk"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -308,7 +308,7 @@ def reload_asterisk_module(command: str, friendly_name: str) -> None:
     log.info("Reloading %s...", friendly_name)
     try:
         # Asterisk is resolved 1st and receives argv directly without a shell
-        subprocess.run(
+        subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
             [asterisk_path, "-rx", command],
             check=True,
             capture_output=True,
@@ -350,7 +350,7 @@ def get_active_calls() -> list[ActiveCall]:
     """
     try:
         # Asterisk is resolved 1st and receives fixed arguments without a shell
-        result = subprocess.run(
+        result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
             [_asterisk_binary(), "-rx", "core show channels concise"],
             capture_output=True,
             text=True,

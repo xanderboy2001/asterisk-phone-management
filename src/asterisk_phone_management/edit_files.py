@@ -4,7 +4,7 @@ import shlex
 import shutil
 
 # This module intentionally launches the configured local editor.
-import subprocess
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
 from pathlib import Path
 
 import questionary
@@ -105,7 +105,7 @@ def edit_files() -> None:
     try:
         with ConfigTransaction((selected_file,)):
             # The validated editor argv is passed directly; no shell is needed.
-            subprocess.run([*editor_argv, str(selected_file)], check=True)
+            subprocess.run([*editor_argv, str(selected_file)], check=True)  # ruff: ignore[subprocess-without-shell-equals-true]
     except (subprocess.CalledProcessError, OSError) as e:
         msg = f"Editor session for {selected_file.name} failed: {e}"
         log.error(msg)

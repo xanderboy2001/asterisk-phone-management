@@ -64,7 +64,7 @@ class Settings(BaseSettings):
 
     # Provisioning and call forwarding
     # "random" names a secret-generation mode; it is not a password.
-    sip_secret_mode: SipSecretMode = "random"
+    sip_secret_mode: SipSecretMode = "random"  # ruff: ignore[hardcoded-password-string]
     forwarding_gateway: str = ""
 
     # Web authentication and network restrictions.

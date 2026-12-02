@@ -27,7 +27,7 @@ AuthMode = Literal["none", "basic"]
 AUTH_MODE_ENV: str = "ASTERISK_CLI_WEB_AUTH"
 AUTH_USER_ENV: str = "ASTERISK_CLI_WEB_USER"
 # This is an environment-variable name, not a password value.
-AUTH_PASSWORD_ENV: str = "ASTERISK_CLI_WEB_PASSWORD"
+AUTH_PASSWORD_ENV: str = "ASTERISK_CLI_WEB_PASSWORD"  # ruff: ignore[hardcoded-password-string]
 _REALM: str = "Asterisk Phone Management"
 
 

@@ -54,7 +54,7 @@ from asterisk_phone_management.services.search import (
 # Template placeholder for the phone's SIP password. Put it in the line's
 # <authPassword> element of SEP0000000.cnf.xml.
 # This is a template marker replaced by a generated secret, not a credential.
-SECRET_PLACEHOLDER: str = "--SIPSECRET--"
+SECRET_PLACEHOLDER: str = "--SIPSECRET--"  # ruff: ignore[hardcoded-password-string]
 
 # 18 random bytes = 24 URL-safe characters (144 bits). Only letters,
 # digits, "-" and "_", so the value is safe in sip.conf and in XML.
@@ -82,7 +82,7 @@ def _sip_secret_for(mac_address: str) -> str:
         AsteriskCliError: If the secret mode setting is invalid.
     """
     # "mac" names the legacy secret-generation mode, not a password.
-    if get_settings().sip_secret_mode == "mac":
+    if get_settings().sip_secret_mode == "mac":  # ruff: ignore[hardcoded-password-string]
         log.warning(
             "Legacy SIP secret mode is on (ASTERISK_CLI_SIP_SECRET_MODE=mac): "
             "the new password is derived from the MAC address and is easy "
@@ -458,7 +458,7 @@ def _generate_cnf_xml(extension: str, mac_address: str, secret: str) -> None:
             (in random mode) has no ``--SIPSECRET--`` placeholder.
     """
     # "random" names the secret-generation mode, not a password.
-    if get_settings().sip_secret_mode == "random":
+    if get_settings().sip_secret_mode == "random":  # ruff: ignore[hardcoded-password-string]
         _check_template()
     new_cnf_xml: Path = get_settings().tftpboot / (
         f"{SEP_PREFIX}{mac_address}{XML_CONFIG_EXTENSION}"
