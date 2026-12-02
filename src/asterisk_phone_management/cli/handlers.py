@@ -5,6 +5,7 @@ from typing import Literal
 import questionary
 
 from asterisk_phone_management.cli.prompts import (
+    ask,
     prompt_search_method,
     prompt_select_call_forwarding_definition,
     prompt_select_caller_id,
@@ -17,6 +18,7 @@ from asterisk_phone_management.cli.prompts import (
     read_new_password,
     read_search_query,
 )
+from asterisk_phone_management.cli.views import print_phone_table
 from asterisk_phone_management.core.constants import (
     CALLERID_DIRECTIVE,
     SEARCH_BY_EXTENSION,
@@ -42,6 +44,7 @@ from asterisk_phone_management.services.provisioning import (
     register_phone,
     remove_phone,
     replace_phone,
+    resolve_phone,
 )
 from asterisk_phone_management.services.search import (
     search_for_caller_id,
@@ -71,15 +74,29 @@ def handle_search_for_caller_id() -> None:
 
 def handle_register_phone() -> None:
     """Prompt user for extension and MAC address, then register a new phone."""
-    ext: str = read_extension()
-    mac: str = read_mac_addr()
-    callerid: str = read_caller_id(ext)
-    phone = Phone(extension=ext, mac_address=mac, caller_id=callerid)
+    extension: str = read_extension()
+    mac_address: str = read_mac_addr()
+    callerid: str = read_caller_id(extension)
+    phone = Phone(
+        extension=extension, mac_address=mac_address, caller_id=callerid
+    )
     voicemail = None
 
-    use_voicemail: bool = prompt_use_voicemail()
-    if use_voicemail:
+    if prompt_use_voicemail():
         voicemail = Voicemail(name=read_name(), email=read_email())
+
+    print_phone_table(phone, voicemail)
+    should_continue: bool = ask(
+        questionary.confirm(
+            message="Are you sure you wish to register this phone?",
+            default=True,
+        ),
+        bool,
+    )
+
+    if not should_continue:
+        log.info("Phone registration cancelled.")
+        return
 
     register_phone(phone, voicemail)
 
@@ -107,7 +124,22 @@ def handle_remove_phone() -> None:
     search_key = _resolve_search_key(search_method)
     if search_key is None:
         return
-    remove_phone(search_method, search_key)
+    phone: Phone = resolve_phone(search_method, search_key)
+    print_phone_table(phone)
+
+    confirmed: bool = ask(
+        questionary.confirm(
+            message="Are you sure you wish to delete/deregister this phone?",
+            default=False,
+        ),
+        bool,
+    )
+
+    if not confirmed:
+        log.error("Phone removal cancelled.")
+        return
+
+    remove_phone(phone)
 
 
 def handle_replace_phone() -> None:
@@ -116,7 +148,28 @@ def handle_replace_phone() -> None:
     search_key = _resolve_search_key(search_method)
     if search_key is None:
         return
-    replace_phone(search_method, search_key)
+
+    phone: Phone = resolve_phone(search_method, search_key)
+    print_phone_table(phone)
+
+    new_mac_address: str = read_mac_addr()
+
+    confirmed: bool = ask(
+        questionary.confirm(
+            message=(
+                f"Replace phone {phone.mac_address} for extension "
+                f"{phone.extension} with {new_mac_address}?"
+            ),
+            default=False,
+        ),
+        bool,
+    )
+
+    if not confirmed:
+        log.error("Phone replacement cancelled.")
+        return
+
+    replace_phone(phone, new_mac_address)
 
 
 def handle_reset_vm_password() -> None:

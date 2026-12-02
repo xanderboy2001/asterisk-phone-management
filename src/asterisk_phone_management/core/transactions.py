@@ -13,11 +13,11 @@ from asterisk_phone_management.core.exceptions import (
     AsteriskCliError,
     FileTransactionError,
 )
-from asterisk_phone_management.core.settings import get_settings
-from asterisk_phone_management.helpers import (
+from asterisk_phone_management.core.files import (
     atomic_write_bytes,
     backup_config_file,
 )
+from asterisk_phone_management.core.settings import get_settings
 
 # How often to retry while another process holds the lock.
 _LOCK_POLL_SECONDS: float = 0.1
@@ -74,15 +74,13 @@ class ConfigTransaction:
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
+        _: BaseException | None,
+        __: TracebackType | None,
     ) -> bool:
         """Roll back if the block raised, then always release the lock.
 
         Args:
             exc_type: The exception type raised in the block, if any.
-            exc_val: The exception instance raised in the block, if any.
-            exc_tb: The traceback for the raised exception, if any.
 
         Returns:
             False in all cases, so any exception continues to propagate.
