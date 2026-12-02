@@ -52,7 +52,7 @@ _CARDS: tuple[CardConfig, ...] = (
 def _create_card(
     icon: str, card_label: str, page: str, button_label: str = "Open"
 ) -> None:
-    """Renders an action card with an icon, label, and navigation button.
+    """Render an action card with an icon, label, and navigation button.
 
     Args:
         icon: Name of the Quasar icon to render.
@@ -73,7 +73,7 @@ def register_page() -> None:
 
     @ui.page("/")
     def home_page() -> None:
-        """Renders the home page view."""
+        """Render the home page view."""
         with theme.frame("Homepage"):
             ui.label("Asterisk Phone Management").classes(HEADING_CLASSES)
 

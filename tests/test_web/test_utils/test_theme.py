@@ -7,7 +7,7 @@ from asterisk_phone_management.web.utils import theme
 
 
 async def test_frame_renders_header_title_and_body(user: User) -> None:
-    """The frame renders the app title, given nav title, menu, and body."""
+    """Verify the frame renders the app title, given nav title, menu, and body."""
 
     @ui.page("/__test_theme")
     def _theme_test_page() -> None:

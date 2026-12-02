@@ -43,7 +43,7 @@ cv = _load_script()
     ],
 )
 def test_parse(text: str, expected: tuple[int, int, int] | None) -> None:
-    """Only plain MAJOR.MINOR.PATCH without leading zeros is accepted."""
+    """Verify only plain MAJOR.MINOR.PATCH without leading zeros is accepted."""
     assert cv.parse(text) == expected
 
 
@@ -69,7 +69,7 @@ def test_check_rejects_skips_and_going_back(version: str) -> None:
 
 
 def test_check_rejects_bad_format() -> None:
-    """A version that isn't MAJOR.MINOR.PATCH is refused."""
+    """Verify a version that isn't MAJOR.MINOR.PATCH is refused."""
     assert "MAJOR.MINOR.PATCH" in cv.check("1.0", [], release=False)
 
 
@@ -80,7 +80,7 @@ def test_check_without_tags_accepts_any_valid_version() -> None:
 
 
 def test_check_release_requires_a_bump() -> None:
-    """A release must be one step after the previous release."""
+    """Verify a release must be one step after the previous release."""
     tags = [(0, 2, 0), (0, 3, 0)]
     assert not cv.check("0.3.0", tags, release=True)
     assert "Use one of: 0.2.1, 0.3.0, 1.0.0" in cv.check(
@@ -130,7 +130,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.mark.usefixtures("repo")
 def test_release_tags_ignores_other_tags() -> None:
-    """Only vX.Y.Z tags count as releases."""
+    """Verify only vX.Y.Z tags count as releases."""
     assert sorted(cv.release_tags()) == [(0, 1, 0), (0, 2, 0)]
 
 
@@ -149,14 +149,14 @@ def test_main_exit_codes(
 
 @pytest.mark.usefixtures("repo")
 def test_main_release_needs_new_version() -> None:
-    """With --release, re-releasing the latest version is refused."""
+    """Verify behavior with --release, re-releasing the latest version is refused."""
     assert cv.main(["--release"]) == 0  # 0.2.0 after 0.1.0
     _git(Path.cwd(), "tag", "v0.3.0")
     assert cv.main(["--release"]) == 1  # 0.2.0 after 0.3.0
 
 
 def test_release_tags_without_git(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A clear error is raised when git is missing."""
+    """Verify a clear error is raised when git is missing."""
     monkeypatch.setattr(cv.shutil, "which", lambda _name: None)
     with pytest.raises(RuntimeError, match="git is not installed"):
         cv.release_tags()

@@ -28,6 +28,7 @@ def client(mocker: MockerFixture) -> TestClient:
 def test_search_extension_success(
     mock_search: MagicMock, mock_validate: MagicMock, client: TestClient
 ) -> None:
+    """Verify search extension success."""
     mock_validate.return_value = True
     mock_search.return_value = [
         ConfigMatch(
@@ -52,6 +53,7 @@ def test_search_extension_success(
 def test_search_extension_validation_error(
     mock_search: MagicMock, mock_validate: MagicMock, client: TestClient
 ) -> None:
+    """Verify search extension validation error."""
     mock_validate.return_value = "Invalid extension format."
     mock_search.return_value = []
 
@@ -66,6 +68,7 @@ def test_search_extension_validation_error(
 def test_search_extension_not_found(
     mock_search: MagicMock, mock_validate: MagicMock, client: TestClient
 ) -> None:
+    """Verify search extension not found."""
     mock_validate.return_value = True
     mock_search.return_value = []
 
@@ -83,6 +86,7 @@ def test_search_extension_not_found(
 def test_search_mac_addr_success(
     mock_search: MagicMock, mock_validate: MagicMock, client: TestClient
 ) -> None:
+    """Verify search mac addr success."""
     mock_validate.return_value = True
     mock_search.return_value = [
         ConfigMatch(
@@ -106,7 +110,7 @@ def test_search_mac_addr_success(
 def test_search_mac_addr_normalizes_input(
     mock_search: MagicMock, client: TestClient
 ) -> None:
-    """A lowercase, colon-separated MAC is searched in normalized form."""
+    """Verify a lowercase, colon-separated MAC is searched in normalized form."""
     mock_search.return_value = [
         ConfigMatch(
             file_path=Path("/etc/asterisk/sip.conf"),
@@ -124,6 +128,7 @@ def test_search_mac_addr_normalizes_input(
 def test_search_mac_addr_validation_error(
     mock_search: MagicMock, mock_validate: MagicMock, client: TestClient
 ) -> None:
+    """Verify search mac addr validation error."""
     mock_validate.return_value = "Invalid mac_addr format."
     mock_search.return_value = []
 
@@ -138,6 +143,7 @@ def test_search_mac_addr_validation_error(
 def test_search_mac_addr_not_found(
     mock_search: MagicMock, mock_validate: MagicMock, client: TestClient
 ) -> None:
+    """Verify search mac addr not found."""
     mock_validate.return_value = True
     mock_search.return_value = []
 
@@ -154,6 +160,7 @@ def test_search_mac_addr_not_found(
 def test_search_caller_id_success(
     mock_search: MagicMock, client: TestClient
 ) -> None:
+    """Verify search caller id success."""
     mock_search.return_value = [
         ConfigMatch(
             file_path=Path("/etc/asterisk/sip.conf"),
@@ -176,6 +183,7 @@ def test_search_caller_id_success(
 def test_search_caller_id_not_found(
     mock_search: MagicMock, client: TestClient
 ) -> None:
+    """Verify search caller id not found."""
     mock_search.return_value = []
 
     response = client.get("/api/v1/search/caller_id/AABBCCDDEEFF")
@@ -188,6 +196,7 @@ def test_search_caller_id_not_found(
 
 
 def test_config_match_response_from_domain_model() -> None:
+    """Verify config match response from domain model."""
     match = ConfigMatch(
         file_path=Path("/etc/asterisk/sip.conf"),
         line_number=42,

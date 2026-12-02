@@ -223,10 +223,10 @@ def _invoke_phone_reboot(
             Defaults to 5.
 
     Returns:
-        True if ``reboot`` was sent and the session then ended. False if
-        ssh couldn't start, or the session ended or timed out before
-        ``reboot`` was sent (unreachable, wrong password, or an
-        unexpected prompt).
+        True if ``reboot`` was sent and the session then ended or timed out.
+        False if ssh couldn't start, or the session ended or timed out before
+        ``reboot`` was sent (unreachable, wrong password, or an unexpected
+        prompt).
     """
     log.info("Connecting to %s via SSH...", ip_address)
     try:
@@ -325,6 +325,8 @@ def reload_asterisk() -> None:
     """Execute the reload workflow for all configured Asterisk modules.
 
     Raises:
+        AsteriskCliError: If ``pgrep`` or ``asterisk`` is unavailable or
+            cannot be executed.
         AsteriskServiceError: If Asterisk is not running, or if any
             module fails to reload.
     """

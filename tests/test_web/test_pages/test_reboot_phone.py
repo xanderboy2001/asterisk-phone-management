@@ -16,14 +16,14 @@ reboot_page.register_page()
 
 
 async def test_reboot_page_shows_heading_and_input(user: User) -> None:
-    """The reboot page renders its heading and extension input."""
+    """Verify the reboot page renders its heading and extension input."""
     await user.open("/reboot-phone")
     await user.should_see("Reboot a Phone")
     await user.should_see("Enter an Extension")
 
 
 async def test_reboot_submit_with_no_value_warns(user: User) -> None:
-    """Submitting without an extension shows a 'No data!' notification."""
+    """Verify submitting without an extension shows a 'No data!' notification."""
     await user.open("/reboot-phone")
     user.find("Submit").click()
     await user.should_see("No data!")
@@ -32,7 +32,7 @@ async def test_reboot_submit_with_no_value_warns(user: User) -> None:
 async def test_reboot_confirm_success(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Confirming the dialog reboots the phone and shows a success toast."""
+    """Verify confirming the dialog reboots the phone and shows a success toast."""
     mock_reboot = MagicMock()
     monkeypatch.setattr(reboot_page, "reboot_phone", mock_reboot)
     await user.open("/reboot-phone")
@@ -48,7 +48,7 @@ async def test_reboot_confirm_success(
 async def test_reboot_cancel_does_not_reboot(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cancelling the confirmation dialog does not call reboot_phone."""
+    """Verify cancelling the confirmation dialog does not call reboot_phone."""
     mock_reboot = MagicMock()
     monkeypatch.setattr(reboot_page, "reboot_phone", mock_reboot)
     await user.open("/reboot-phone")
@@ -63,7 +63,7 @@ async def test_reboot_cancel_does_not_reboot(
 async def test_reboot_device_communication_error(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A DeviceCommunicationError is reported via a negative toast."""
+    """Verify a DeviceCommunicationError is reported via a negative toast."""
     monkeypatch.setattr(
         reboot_page,
         "reboot_phone",
@@ -81,7 +81,7 @@ async def test_reboot_device_communication_error(
 async def test_reboot_generic_cli_error(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A generic AsteriskCliError is reported via a negative toast."""
+    """Verify a generic AsteriskCliError is reported via a negative toast."""
     monkeypatch.setattr(
         reboot_page,
         "reboot_phone",
@@ -99,7 +99,7 @@ async def test_reboot_generic_cli_error(
 async def test_reboot_phone_invalid_extension_is_rejected(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A partial extension is rejected before the confirm dialog opens."""
+    """Verify a partial extension is rejected before the confirm dialog opens."""
     mock_service = MagicMock()
     monkeypatch.setattr(reboot_page, "reboot_phone", mock_service)
     await user.open("/reboot-phone")
@@ -114,7 +114,7 @@ async def test_reboot_phone_invalid_extension_is_rejected(
 async def test_reboot_unexpected_error_is_reported(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An unexpected error shows a generic message, not a silent failure."""
+    """Verify an unexpected error shows a generic message, not a silent failure."""
     monkeypatch.setattr(
         reboot_page, "reboot_phone", MagicMock(side_effect=RuntimeError("bug"))
     )

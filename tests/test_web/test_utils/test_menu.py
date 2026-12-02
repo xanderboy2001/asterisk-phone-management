@@ -8,7 +8,7 @@ from asterisk_phone_management.web.utils.menu import menu
 
 
 async def test_menu_renders_all_navigation_links(user: User) -> None:
-    """Every configured navigation link is rendered with its label."""
+    """Verify every configured navigation link is rendered with its label."""
 
     @ui.page("/__test_menu")
     def _menu_test_page() -> None:
@@ -28,7 +28,7 @@ async def test_menu_renders_all_navigation_links(user: User) -> None:
 
 
 async def test_menu_links_to_every_page(user: User) -> None:
-    """The nav menu links to every page that has a home page card."""
+    """Verify the nav menu links to every page that has a home page card."""
 
     @ui.page("/__test_menu_links")
     def _menu_links_test_page() -> None:

@@ -14,7 +14,7 @@ def test_web_utils_is_a_regular_package() -> None:
 
 
 def test_pages_package_exports_every_page() -> None:
-    """Every page module is listed in web.pages.__all__, and nothing else."""
+    """Verify every page module is listed in web.pages.__all__, and nothing else."""
     page_modules = {
         module.name for module in pkgutil.iter_modules(pages.__path__)
     }

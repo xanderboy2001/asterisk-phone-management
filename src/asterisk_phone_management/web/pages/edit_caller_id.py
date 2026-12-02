@@ -42,6 +42,17 @@ def _save_caller_id(
     selected_matches: list[ConfigMatch],
     entries: str,
 ) -> bool:
+    """Save selected caller ID changes and report the result to the user.
+
+    Args:
+        extension: The extension whose caller ID is being changed.
+        new_caller_id: The caller ID value to save.
+        selected_matches: Configuration lines selected for update.
+        entries: Singular or plural label used in the success message.
+
+    Returns:
+        True if the update succeeds, False if it fails.
+    """
     count = len(selected_matches)
     try:
         edit_caller_id(selected_matches, new_caller_id)
@@ -119,6 +130,14 @@ async def on_submit(
 
 
 def _caller_id_matches(extension: str) -> list[ConfigMatch]:
+    """Return caller ID matches for an extension.
+
+    Args:
+        extension: The extension to search for.
+
+    Returns:
+        The ``callerid=`` lines found for the extension.
+    """
     return [
         match
         for match in search_for_extension(extension)
@@ -160,6 +179,7 @@ def _edit_caller_id_page() -> None:
     searched: dict[str, str] = {"extension": ""}
 
     def _set_selected(index: int, *, checked: bool) -> None:
+        """Record the selected state for one caller ID match."""
         selected_flags[index] = checked
 
     @ui.refreshable
@@ -191,6 +211,7 @@ def _edit_caller_id_page() -> None:
                     )
 
     async def _submit(new_caller_id: str | None) -> None:
+        """Submit the current caller ID selection for update."""
         await on_submit(
             searched["extension"],
             new_caller_id,
@@ -198,6 +219,7 @@ def _edit_caller_id_page() -> None:
         )
 
     def _show_update_area() -> None:
+        """Render update controls when caller ID matches are available."""
         update_area.clear()
         if not current_matches:
             return
@@ -214,6 +236,7 @@ def _edit_caller_id_page() -> None:
             cid_input.on("keydown.enter", lambda: _submit(cid_input.value))
 
     def _search(ext: str | None) -> None:
+        """Search for caller ID entries and refresh the page state."""
         ext = (ext or "").strip()
         if not ext:
             ui.notify(

@@ -29,6 +29,7 @@ from asterisk_phone_management.schemas.models import (
 
 
 def test_handle_search_for_extension(mocker: MockerFixture) -> None:
+    """Verify handle search for extension."""
     mocker.patch(
         "asterisk_phone_management.cli.handlers.read_extension",
         return_value="1001",
@@ -43,6 +44,7 @@ def test_handle_search_for_extension(mocker: MockerFixture) -> None:
 
 
 def test_handle_search_for_mac_address(mocker: MockerFixture) -> None:
+    """Verify handle search for mac address."""
     mocker.patch(
         "asterisk_phone_management.cli.handlers.read_mac_addr",
         return_value="AABBCCDDEEFF",
@@ -57,6 +59,7 @@ def test_handle_search_for_mac_address(mocker: MockerFixture) -> None:
 
 
 def test_handle_search_for_caller_id(mocker: MockerFixture) -> None:
+    """Verify handle search for caller id."""
     mocker.patch(
         "asterisk_phone_management.cli.handlers.read_search_query",
         return_value="John",
@@ -89,6 +92,7 @@ def register_inputs(mocker: MockerFixture) -> None:
 def test_handle_register_phone_without_voicemail(
     mocker: MockerFixture,
 ) -> None:
+    """Verify handle register phone without voicemail."""
     mocker.patch(f"{HANDLERS}.prompt_use_voicemail", return_value=False)
     mocker.patch(f"{HANDLERS}.ask", return_value=True)
     mock_register = mocker.patch(f"{HANDLERS}.register_phone")
@@ -100,6 +104,7 @@ def test_handle_register_phone_without_voicemail(
 
 @pytest.mark.usefixtures("register_inputs")
 def test_handle_register_phone_with_voicemail(mocker: MockerFixture) -> None:
+    """Verify handle register phone with voicemail."""
     mocker.patch(f"{HANDLERS}.prompt_use_voicemail", return_value=True)
     mocker.patch(f"{HANDLERS}.read_name", return_value="John Doe")
     mocker.patch(f"{HANDLERS}.read_email", return_value="john@example.com")
@@ -165,7 +170,7 @@ def test_handle_remove_phone(
     reader: str,
     key: str,
 ) -> None:
-    """The phone is looked up, confirmed, then removed."""
+    """Verify the phone is looked up, confirmed, then removed."""
     mocker.patch(f"{HANDLERS}.prompt_search_method", return_value=method)
     mocker.patch(f"{HANDLERS}.{reader}", return_value=key)
     mocker.patch(f"{HANDLERS}.ask", return_value=True)
@@ -191,7 +196,7 @@ def test_handle_remove_phone_declined(mocker: MockerFixture) -> None:
 
 
 def test_handle_remove_phone_not_found(mocker: MockerFixture) -> None:
-    """A failed lookup stops before the confirmation prompt."""
+    """Verify a failed lookup stops before the confirmation prompt."""
     mocker.patch(f"{HANDLERS}.prompt_search_method", return_value="ext")
     mocker.patch(f"{HANDLERS}.read_extension", return_value="9999")
     mocker.patch(
@@ -222,7 +227,7 @@ def test_handle_replace_phone(
     reader: str,
     key: str,
 ) -> None:
-    """The phone is looked up, the new MAC read and confirmed, then swapped."""
+    """Verify the phone is looked up, the new MAC read and confirmed, then swapped."""
     mocker.patch(f"{HANDLERS}.prompt_search_method", return_value=method)
     mocker.patch(f"{HANDLERS}.read_extension", return_value="1001")
     mocker.patch(
@@ -255,6 +260,7 @@ def test_handle_replace_phone_declined(mocker: MockerFixture) -> None:
 
 
 def test_handle_reset_vm_password(mocker: MockerFixture) -> None:
+    """Verify handle reset vm password."""
     mocker.patch(
         "asterisk_phone_management.cli.handlers.read_extension",
         return_value="1001",
@@ -273,6 +279,7 @@ def test_handle_reset_vm_password(mocker: MockerFixture) -> None:
 
 
 def test_handle_reboot_phone(mocker: MockerFixture) -> None:
+    """Verify handle reboot phone."""
     mocker.patch(
         "asterisk_phone_management.cli.handlers.read_extension",
         return_value="1001",
@@ -426,7 +433,7 @@ def test_handle_toggle_call_forwarding(
     enabled: bool,
     action: str,
 ) -> None:
-    """Confirming toggles in the right direction without debug noise."""
+    """Verify confirming toggles in the right direction without debug noise."""
     mocker.patch(f"{HANDLERS}.forwarding_enabled", return_value=enabled)
     mocker.patch("questionary.confirm").return_value.ask.return_value = True
     mock_toggle = mocker.patch(

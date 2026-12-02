@@ -55,7 +55,7 @@ async def test_toggle_confirm(
     enabled: bool,
     action: str,
 ) -> None:
-    """Confirming toggles forwarding in the right direction."""
+    """Verify confirming toggles forwarding in the right direction."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=enabled)
     )
@@ -73,7 +73,7 @@ async def test_toggle_confirm(
 async def test_toggle_cancel(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cancelling changes nothing."""
+    """Verify cancelling changes nothing."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
     )
@@ -91,7 +91,7 @@ async def test_toggle_cancel(
 async def test_toggle_failure_is_reported(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A service error is shown to the user."""
+    """Verify a service error is shown to the user."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
     )
@@ -112,7 +112,7 @@ async def test_toggle_failure_is_reported(
 async def test_toggle_unexpected_error_is_reported(
     user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An unexpected error while toggling shows a generic message."""
+    """Verify an unexpected error while toggling shows a generic message."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
     )
@@ -143,7 +143,7 @@ async def test_toggle_state_lookup_failure(
     error: Exception,
     message: str,
 ) -> None:
-    """If the current state can't be read, no dialog opens."""
+    """Verify that if the current state can't be read, no dialog opens."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(side_effect=error)
     )
@@ -158,7 +158,7 @@ async def test_toggle_state_lookup_failure(
 
 
 async def test_toggle_without_selection_warns(user: User) -> None:
-    """Submitting with nobody selected shows a warning."""
+    """Verify submitting with nobody selected shows a warning."""
     await user.open("/toggle-call-forwarding")
     user.find("Submit").click()
     await user.should_see("No user selected!")
@@ -167,7 +167,7 @@ async def test_toggle_without_selection_warns(user: User) -> None:
 async def test_toggle_reloads_dialplan(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """A successful toggle reloads the dialplan (F-17)."""
+    """Verify a successful toggle reloads the dialplan (F-17)."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
     )
@@ -184,7 +184,7 @@ async def test_toggle_reloads_dialplan(
 async def test_toggle_failure_does_not_reload(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """A failed toggle doesn't reload Asterisk."""
+    """Verify a failed toggle doesn't reload Asterisk."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
     )
@@ -203,7 +203,7 @@ async def test_toggle_failure_does_not_reload(
 async def test_toggle_reload_failure_keeps_success(
     user: User, monkeypatch: pytest.MonkeyPatch, mock_reload: MagicMock
 ) -> None:
-    """If the reload fails, the toggle still reports success plus a warning."""
+    """Verify that if the reload fails, the toggle still reports success plus a warning."""
     monkeypatch.setattr(
         forwarding_page, "forwarding_enabled", MagicMock(return_value=False)
     )

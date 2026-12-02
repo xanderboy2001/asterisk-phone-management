@@ -14,6 +14,6 @@ def test_version_comes_from_package_metadata() -> None:
 
 
 def test_api_reports_package_version(mocker: MockerFixture) -> None:
-    """The API docs show the same version as the package."""
+    """Verify the API docs show the same version as the package."""
     mocker.patch("asterisk_phone_management.api.app.mount_ui")
     assert create_app().version == __version__

@@ -10,13 +10,19 @@ from asterisk_phone_management.web.utils.errors import report_unexpected_error
 async def test_report_unexpected_error_logs_and_notifies(
     user: User, expect_error_log: pytest.LogCaptureFixture
 ) -> None:
-    """The traceback goes to the log; the user sees a short message."""
+    """Verify the traceback goes to the log; the user sees a short message."""
 
     @ui.page("/__test_errors")
     def _errors_test_page() -> None:
         """Scratch page that triggers the reporter from an except block."""
 
         def _boom() -> None:
+            """Raise an error and report it from the except block.
+
+            Raises:
+                RuntimeError: Raised and caught internally to give the
+                    reporter an active exception.
+            """
             try:
                 err = "secret internal detail"
                 raise RuntimeError(err)

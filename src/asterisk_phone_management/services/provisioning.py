@@ -635,6 +635,19 @@ def register_phone(phone: Phone, voicemail: Voicemail | None = None) -> None:
 def _swap_phone_mac(
     extension: str, old_mac: str, new_mac: str, created_files: list[Path]
 ) -> None:
+    """Swap a phone's MAC address while preserving its extension.
+
+    Args:
+        extension: Extension assigned to the phone being replaced.
+        old_mac: Normalized MAC address of the current phone.
+        new_mac: Normalized MAC address of the replacement phone.
+        created_files: Paths created during replacement for failure cleanup.
+
+    Raises:
+        AsteriskCliError: If the phone identity changed, the new MAC is already
+            registered, its configuration file exists, or a required helper
+            cannot complete the swap.
+    """
     settings: Settings = get_settings()
     # The caller may have looked the phone up some time ago.
     # Recheck its identity while holding the lock.

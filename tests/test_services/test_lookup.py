@@ -35,7 +35,7 @@ def forwarding_conf(
 
 
 def test_get_call_forwarding_config_found(forwarding_conf: Path) -> None:
-    """The single line containing the forwarding number is returned."""
+    """Verify the single line containing the forwarding number is returned."""
     forwarding_conf.write_text(
         "[default]\n"
         "exten => 1001,1,Dial(SIP/SEP112233445566,14,t)"
@@ -66,6 +66,7 @@ def test_get_call_forwarding_config_multiple(
 
 
 def test_get_mac_from_ext_success(mock_asterisk_env: dict[str, Path]) -> None:
+    """Verify get mac from ext success."""
     ext_match = ConfigMatch(
         file_path=mock_asterisk_env["ext_conf"],
         line_number=1,
@@ -88,6 +89,7 @@ def test_get_mac_from_ext_success(mock_asterisk_env: dict[str, Path]) -> None:
 
 
 def test_get_mac_from_ext_failure(tmp_path: Path) -> None:
+    """Verify get mac from ext failure."""
     invalid_match = ConfigMatch(
         file_path=tmp_path / "sip.conf",
         line_number=1,
@@ -100,6 +102,7 @@ def test_get_mac_from_ext_failure(tmp_path: Path) -> None:
 
 
 def test_get_ext_from_mac_success(mock_asterisk_env: dict[str, Path]) -> None:
+    """Verify get ext from mac success."""
     xml_match = ConfigMatch(
         file_path=mock_asterisk_env["existing_xml"],
         line_number=1,
@@ -116,6 +119,7 @@ def test_get_ext_from_mac_success(mock_asterisk_env: dict[str, Path]) -> None:
 
 
 def test_get_ext_from_mac_failure(tmp_path: Path) -> None:
+    """Verify get ext from mac failure."""
     invalid_match = ConfigMatch(
         file_path=tmp_path / "extensions.conf",
         line_number=1,
@@ -159,7 +163,7 @@ def test_get_caller_id_from_ext_failure(tmp_path: Path) -> None:
 
 
 def test_get_ext_from_mac_ignores_longer_extension(tmp_path: Path) -> None:
-    """A five-digit extension isn't cut down to its first four digits."""
+    """Verify a five-digit extension isn't cut down to its first four digits."""
     match = ConfigMatch(
         file_path=tmp_path / "extensions.conf",
         line_number=1,
@@ -180,7 +184,7 @@ def test_lookup_from_xml_without_required_tag(
     tmp_path: Path,
     lookup: Callable[[list[ConfigMatch]], str],
 ) -> None:
-    """A .cnf.xml without the required phone value cannot resolve a lookup."""
+    """Verify a .cnf.xml without the required phone value cannot resolve a lookup."""
     xml = tmp_path / "SEP112233445566.cnf.xml"
     xml.write_text("<device></device>", encoding="utf-8")
     match = ConfigMatch(file_path=xml, line_number=1, matched_text="")
@@ -190,7 +194,7 @@ def test_lookup_from_xml_without_required_tag(
 
 
 def test_lookup_from_unreadable_xml(tmp_path: Path) -> None:
-    """A .cnf.xml that disappeared after the search is reported clearly."""
+    """Verify a .cnf.xml that disappeared after the search is reported clearly."""
     match = ConfigMatch(
         file_path=tmp_path / "SEP112233445566.cnf.xml",
         line_number=1,

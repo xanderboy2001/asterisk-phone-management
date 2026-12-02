@@ -91,7 +91,7 @@ def test_parse_auth_mode(raw: str | None, expected: str) -> None:
 
 
 def test_parse_auth_mode_rejects_unknown() -> None:
-    """A typo fails at startup instead of silently disabling auth."""
+    """Verify a typo fails at startup instead of silently disabling auth."""
     with pytest.raises(AsteriskCliError, match="'none' or 'basic'"):
         parse_auth_mode("something else")
 
@@ -115,7 +115,7 @@ def test_load_credentials_requires_both(
 
 
 def test_load_credentials_trims_username() -> None:
-    """Whitespace around the username is ignored; the password is not."""
+    """Verify whitespace around the username is ignored; the password is not."""
     assert load_credentials(" user ", " pw ") == BasicCredentials(
         username="user", password=" pw "
     )
@@ -136,12 +136,12 @@ def test_load_credentials_trims_username() -> None:
     ],
 )
 def test_check_authorization(header: str | None, expected: bool) -> None:
-    """Only a well-formed header with the right login is accepted."""
+    """Verify only a well-formed header with the right login is accepted."""
     assert check_authorization(header, CREDS) is expected
 
 
 def test_http_without_login_is_challenged() -> None:
-    """Missing credentials get 401 with a Basic challenge."""
+    """Verify missing credentials get 401 with a Basic challenge."""
     response = _protected().get("/ping")
     assert response.status_code == 401
     assert response.headers["www-authenticate"].startswith("Basic ")
@@ -160,7 +160,7 @@ def test_http_with_wrong_login_is_logged(
 
 
 def test_http_with_login_passes() -> None:
-    """The right credentials reach the route."""
+    """Verify the right credentials reach the route."""
     assert _protected().get("/ping", headers=GOOD).status_code == 200
 
 
@@ -192,7 +192,7 @@ async def test_non_http_scopes_pass_through() -> None:
 def test_configure_auth_none_installs_nothing(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """With auth off, no middleware is added and a warning is logged."""
+    """Verify behavior with auth off, no middleware is added and a warning is logged."""
     monkeypatch.delenv("ASTERISK_CLI_WEB_AUTH", raising=False)
     get_settings.cache_clear()
     app = FastAPI()

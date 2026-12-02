@@ -44,6 +44,11 @@ def test_reset_vm_password_file_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """
 
     def _mock_write_text(*_args: object, **_kwargs: object) -> None:
+        """Simulate a failed text write.
+
+        Raises:
+            OSError: Always, as a failed write would.
+        """
         err_msg = "Permission denied"
         raise OSError(err_msg)
 
@@ -63,7 +68,7 @@ def test_reset_vm_password_file_error(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_reset_vm_password_rejects_invalid_input(
     extension: str, new_pin: str
 ) -> None:
-    """Invalid extensions and PINs are rejected before any file is read."""
+    """Verify invalid extensions and PINs are rejected before any file is read."""
     with pytest.raises(AsteriskCliError):
         reset_vm_password(extension, new_pin)
 
@@ -71,7 +76,7 @@ def test_reset_vm_password_rejects_invalid_input(
 def test_reset_vm_password_only_changes_pin(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """The rest of the mailbox line is left exactly as it was."""
+    """Verify the rest of the mailbox line is left exactly as it was."""
     vm_conf = mock_asterisk_env["vm_conf"]
     reset_vm_password("1001", "9876")
     assert (

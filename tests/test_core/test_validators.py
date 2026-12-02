@@ -70,7 +70,7 @@ _HEX_PAIRS = st.lists(
 def test_normalize_mac_addr_valid_macs(
     pairs: list[str], separator: str
 ) -> None:
-    """Every valid MAC normalizes to 12 uppercase hex characters."""
+    """Verify every valid MAC normalizes to 12 uppercase hex characters."""
     raw = separator.join(pairs)
     normalized = normalize_mac_addr(raw)
     assert validate_mac_addr(raw) is True
@@ -211,11 +211,11 @@ def test_validate_vm_field(value: str, expected: bool) -> None:
 
 
 def test_ensure_valid_passes_on_true() -> None:
-    """A True result does not raise."""
+    """Verify a True result does not raise."""
     ensure_valid(result=True)
 
 
 def test_ensure_valid_raises_message() -> None:
-    """An error string is raised as AsteriskCliError."""
+    """Verify an error string is raised as AsteriskCliError."""
     with pytest.raises(AsteriskCliError, match="bad value"):
         ensure_valid("bad value")

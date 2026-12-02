@@ -38,6 +38,7 @@ EXISTING = Phone(
 
 
 def test_remove_cnf_xml_success(tmp_path: Path) -> None:
+    """Verify remove cnf xml success."""
     target = tmp_path / "SEP112233445566.cnf.xml"
     target.write_text("content", encoding="utf-8")
 
@@ -47,6 +48,7 @@ def test_remove_cnf_xml_success(tmp_path: Path) -> None:
 
 
 def test_remove_cnf_xml_invalid_extension(tmp_path: Path) -> None:
+    """Verify remove cnf xml invalid extension."""
     target = tmp_path / "SEP112233445566.txt"
 
     with pytest.raises(
@@ -58,6 +60,7 @@ def test_remove_cnf_xml_invalid_extension(tmp_path: Path) -> None:
 def test_remove_cnf_xml_permission_error(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    """Verify remove cnf xml permission error."""
     target = tmp_path / "SEP112233445566.cnf.xml"
     target.write_text("content", encoding="utf-8")
 
@@ -74,6 +77,7 @@ def test_remove_cnf_xml_permission_error(
 def test_remove_cnf_xml_os_error(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    """Verify remove cnf xml os error."""
     target = tmp_path / "SEP112233445566.cnf.xml"
     target.write_text("content", encoding="utf-8")
 
@@ -88,6 +92,7 @@ def test_provision_phone_flow(
     sample_phone: Phone,
     sample_voicemail: Voicemail,
 ) -> None:
+    """Verify provision phone flow."""
     sip_conf = mock_asterisk_env["sip_conf"]
     ext_conf = mock_asterisk_env["ext_conf"]
     vm_conf = mock_asterisk_env["vm_conf"]
@@ -114,6 +119,7 @@ def test_provision_phone_error_cleans_up(
     sample_phone: Phone,
     mocker: MockerFixture,
 ) -> None:
+    """Verify provision phone error cleans up."""
     mocker.patch(
         "asterisk_phone_management.services.provisioning._patch_file",
         side_effect=OSError("Disk full"),
@@ -139,6 +145,7 @@ def test_provision_phone_does_not_log_secrets(
 
 
 def test_deprovision_phone_flow(mock_asterisk_env: dict[str, Path]) -> None:
+    """Verify deprovision phone flow."""
     sip_conf = mock_asterisk_env["sip_conf"]
     ext_conf = mock_asterisk_env["ext_conf"]
     vm_conf = mock_asterisk_env["vm_conf"]
@@ -154,6 +161,7 @@ def test_deprovision_phone_flow(mock_asterisk_env: dict[str, Path]) -> None:
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_deprovision_phone_os_error(mocker: MockerFixture) -> None:
+    """Verify deprovision phone os error."""
     mocker.patch(
         "asterisk_phone_management.services.provisioning._remove_sip_section",
         side_effect=OSError("File system error"),
@@ -197,7 +205,7 @@ def test_resolve_phone_errors(method: str, key: str, message: str) -> None:
 def test_remove_phone_rejects_invalid_mac(
     mock_asterisk_env: dict[str, Path], mac: str
 ) -> None:
-    """A MAC that isn't 12 hex digits never becomes part of a file path."""
+    """Verify a MAC that isn't 12 hex digits never becomes part of a file path."""
     before = _snapshot(mock_asterisk_env)
     with pytest.raises(AsteriskCliError):
         remove_phone(Phone(extension="1001", mac_address=mac, caller_id=""))
@@ -208,7 +216,7 @@ def test_remove_phone_rejects_invalid_mac(
 def test_remove_phone_normalizes_mac(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A separated, lowercase MAC removes the same phone."""
+    """Verify a separated, lowercase MAC removes the same phone."""
     remove_phone(
         Phone(extension="1001", mac_address="11:22:33:44:55:66", caller_id="")
     )
@@ -221,6 +229,7 @@ def test_remove_phone_normalizes_mac(
 def test_cleanup_created_files_os_error(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    """Verify cleanup created files os error."""
     orphaned_file = tmp_path / "test.xml"
     orphaned_file.write_text("data", encoding="utf-8")
     mocker.patch.object(Path, "unlink", side_effect=OSError("Delete error"))
@@ -231,6 +240,7 @@ def test_cleanup_created_files_os_error(
 def test_replace_mac_in_file_no_matches_warning(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    """Verify replace mac in file no matches warning."""
     file_path = tmp_path / "sip.conf"
     file_path.write_text("no matching mac here", encoding="utf-8")
     mock_log = mocker.patch(
@@ -243,6 +253,7 @@ def test_replace_mac_in_file_no_matches_warning(
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_register_phone_success(mocker: MockerFixture) -> None:
+    """Verify register phone success."""
     new_phone = Phone(
         extension="9999", mac_address="999999999999", caller_id=""
     )
@@ -255,7 +266,7 @@ def test_register_phone_success(mocker: MockerFixture) -> None:
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_register_phone_normalizes_mac(mocker: MockerFixture) -> None:
-    """A lowercase, colon-separated MAC is provisioned in normalized form."""
+    """Verify a lowercase, colon-separated MAC is provisioned in normalized form."""
     mock_provision = mocker.patch(
         "asterisk_phone_management.services.provisioning._provision_phone"
     )
@@ -270,6 +281,7 @@ def test_register_phone_normalizes_mac(mocker: MockerFixture) -> None:
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_register_phone_existing_extension(mocker: MockerFixture) -> None:
+    """Verify register phone existing extension."""
     existing_phone = Phone(
         extension="1001", mac_address="AABBCCDDEEFF", caller_id=""
     )
@@ -285,6 +297,7 @@ def test_register_phone_existing_extension(mocker: MockerFixture) -> None:
 
 @pytest.mark.usefixtures("mock_asterisk_env")
 def test_register_phone_existing_mac(mocker: MockerFixture) -> None:
+    """Verify register phone existing mac."""
     existing_phone = Phone(
         extension="9999", mac_address="112233445566", caller_id=""
     )
@@ -345,7 +358,7 @@ def _assert_untouched(env: dict[str, Path], before: tuple[str, str]) -> None:
 def test_replace_phone_success(
     mock_asterisk_env: dict[str, Path], method: str, key: str
 ) -> None:
-    """The new XML exists, both configs use the new MAC, the old XML is gone."""
+    """Verify the new XML exists, both configs use the new MAC, the old XML is gone."""
     replace_phone(resolve_phone(method, key), NEW_MAC)
 
     sip, ext = _snapshot(mock_asterisk_env)
@@ -365,7 +378,7 @@ def test_replace_phone_success(
 def test_replace_phone_accepts_separated_mac(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A separated, lowercase new MAC is stored in normalized form."""
+    """Verify a separated, lowercase new MAC is stored in normalized form."""
     replace_phone(EXISTING, "aa:bb:cc:dd:ee:ff")
 
     assert f"[SEP{NEW_MAC}]" in mock_asterisk_env["sip_conf"].read_text(
@@ -377,7 +390,7 @@ def test_replace_phone_accepts_separated_mac(
 def test_replace_phone_stale_identity(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """If the extension now has a different MAC, nothing changes."""
+    """Verify that if the extension now has a different MAC, nothing changes."""
     before = _snapshot(mock_asterisk_env)
     stale = Phone(extension="1001", mac_address="999999999999", caller_id="")
     with pytest.raises(AsteriskServiceError, match="no longer belongs"):
@@ -388,7 +401,7 @@ def test_replace_phone_stale_identity(
 def test_replace_phone_keeps_existing_new_xml(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A stray SEP<new MAC>.cnf.xml is neither overwritten nor deleted."""
+    """Verify a stray SEP<new MAC>.cnf.xml is neither overwritten nor deleted."""
     stray = _new_xml(mock_asterisk_env)
     stray.write_text("<device>someone else's</device>\n", encoding="utf-8")
     before = _snapshot(mock_asterisk_env)
@@ -407,7 +420,7 @@ def test_replace_phone_keeps_existing_new_xml(
 def test_replace_phone_rejects_invalid_new_mac(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """An invalid new MAC is refused before anything changes."""
+    """Verify an invalid new MAC is refused before anything changes."""
     before = _snapshot(mock_asterisk_env)
     with pytest.raises(AsteriskCliError, match="12 digits"):
         replace_phone(EXISTING, "not-a-mac")
@@ -428,7 +441,7 @@ def test_replace_phone_same_mac(
 def test_replace_phone_duplicate_mac(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A MAC used by another phone is rejected before anything changes."""
+    """Verify a MAC used by another phone is rejected before anything changes."""
     sip = mock_asterisk_env["sip_conf"]
     sip.write_text(
         sip.read_text(encoding="utf-8") + f"\n[SEP{NEW_MAC}](phone)\n",
@@ -443,7 +456,7 @@ def test_replace_phone_duplicate_mac(
 def test_replace_phone_template_missing(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A copy failure is wrapped as AsteriskServiceError; nothing changes."""
+    """Verify a copy failure is wrapped as AsteriskServiceError; nothing changes."""
     mock_asterisk_env["xml_template"].unlink()
     before = _snapshot(mock_asterisk_env)
     with pytest.raises(
@@ -456,7 +469,7 @@ def test_replace_phone_template_missing(
 def test_replace_phone_partial_xml_is_removed(
     mock_asterisk_env: dict[str, Path], mocker: MockerFixture
 ) -> None:
-    """A half-written new XML (copied, then patching fails) is cleaned up."""
+    """Verify a half-written new XML (copied, then patching fails) is cleaned up."""
     before = _snapshot(mock_asterisk_env)
     mocker.patch(
         f"{PROVISIONING}._patch_cnf_xml", side_effect=OSError("disk full")
@@ -469,7 +482,7 @@ def test_replace_phone_partial_xml_is_removed(
 def test_replace_phone_config_edit_fails(
     mock_asterisk_env: dict[str, Path], mocker: MockerFixture
 ) -> None:
-    """A failed MAC swap rolls configs back and removes the new XML."""
+    """Verify a failed MAC swap rolls configs back and removes the new XML."""
     before = _snapshot(mock_asterisk_env)
     mocker.patch(
         f"{PROVISIONING}._replace_mac_in_file",
@@ -483,7 +496,7 @@ def test_replace_phone_config_edit_fails(
 def test_replace_phone_backup_fails(
     mock_asterisk_env: dict[str, Path], mocker: MockerFixture
 ) -> None:
-    """A backup failure at transaction start still removes the new XML."""
+    """Verify a backup failure at transaction start still removes the new XML."""
     before = _snapshot(mock_asterisk_env)
     mocker.patch(
         f"{PROVISIONING}.ConfigTransaction.__enter__",
@@ -499,7 +512,7 @@ def test_replace_phone_old_xml_delete_fails(
     mocker: MockerFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """If the old XML can't be deleted, the replacement still completes."""
+    """Verify that if the old XML can't be deleted, the replacement still completes."""
     mocker.patch(
         f"{PROVISIONING}._remove_cnf_xml",
         side_effect=FileTransactionError("permission denied"),
@@ -519,7 +532,7 @@ def test_replace_phone_no_old_xml(
     mock_asterisk_env: dict[str, Path],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A missing old XML is only a warning; the replacement completes."""
+    """Verify a missing old XML is only a warning; the replacement completes."""
     mock_asterisk_env["existing_xml"].unlink()
 
     replace_phone(EXISTING, NEW_MAC)
@@ -562,7 +575,7 @@ def test_replace_phone_no_old_xml(
 def test_register_phone_rejects_invalid_fields(
     phone: Phone, voicemail: Voicemail | None, mocker: MockerFixture
 ) -> None:
-    """Invalid fields are rejected before anything is provisioned."""
+    """Verify invalid fields are rejected before anything is provisioned."""
     mock_provision = mocker.patch(
         "asterisk_phone_management.services.provisioning._provision_phone"
     )
@@ -706,7 +719,7 @@ def test_provision_phone_uses_random_secret(
 def test_provisioned_phones_get_different_secrets(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """Two phones never share a secret."""
+    """Verify two phones never share a secret."""
     first = Phone(extension="2001", mac_address="AAAAAAAAAAAA", caller_id="")
     second = Phone(extension="2002", mac_address="BBBBBBBBBBBB", caller_id="")
 
@@ -724,7 +737,7 @@ def test_provision_phone_does_not_log_secret_value(
     sample_phone: Phone,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The generated secret never appears in the log."""
+    """Verify the generated secret never appears in the log."""
     with caplog.at_level(logging.DEBUG):
         _provision_phone(sample_phone, None)
 
@@ -736,7 +749,7 @@ def test_provision_phone_does_not_log_secret_value(
 def test_provision_phone_needs_secret_placeholder(
     mock_asterisk_env: dict[str, Path], sample_phone: Phone, template: str
 ) -> None:
-    """Without --SIPSECRET-- in the template, nothing is provisioned."""
+    """Verify behavior without --SIPSECRET-- in the template, nothing is provisioned."""
     xml_template = mock_asterisk_env["xml_template"]
     if template == "missing":
         xml_template.unlink()
@@ -760,7 +773,7 @@ def test_provision_phone_needs_secret_placeholder(
 def test_replace_phone_issues_new_secret(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A replaced phone drops its SEP<MAC> secret for a random one."""
+    """Verify a replaced phone drops its SEP<MAC> secret for a random one."""
     replace_phone(EXISTING, NEW_MAC)
 
     sip = mock_asterisk_env["sip_conf"].read_text(encoding="utf-8")
@@ -772,7 +785,7 @@ def test_replace_phone_issues_new_secret(
 def test_replace_phone_without_secret_line_rolls_back(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """If the section has no secret= line, nothing changes."""
+    """Verify that if the section has no secret= line, nothing changes."""
     sip_conf = mock_asterisk_env["sip_conf"]
     sip_conf.write_text(
         "\n".join(
@@ -794,7 +807,7 @@ def test_replace_phone_without_secret_line_rolls_back(
 def test_replace_phone_needs_secret_placeholder(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """An old template without --SIPSECRET-- leaves the old phone alone."""
+    """Verify an old template without --SIPSECRET-- leaves the old phone alone."""
     mock_asterisk_env["xml_template"].write_text(
         "<device><name>--SEPMAC--</name></device>\n", encoding="utf-8"
     )
@@ -834,7 +847,7 @@ def test_set_sip_secret_changes_only_target_section(tmp_path: Path) -> None:
 
 
 def test_set_sip_secret_matches_lowercase_section(tmp_path: Path) -> None:
-    """A section header written in lowercase is still found."""
+    """Verify a section header written in lowercase is still found."""
     sip_conf = tmp_path / "sip.conf"
     sip_conf.write_text("[sep112233445566](phone)\nSECRET=>old\n", "utf-8")
 
@@ -844,7 +857,7 @@ def test_set_sip_secret_matches_lowercase_section(tmp_path: Path) -> None:
 
 
 def test_set_sip_secret_refuses_two_secret_lines(tmp_path: Path) -> None:
-    """Two secret= lines in one section is ambiguous, so nothing changes."""
+    """Verify two secret= lines in one section is ambiguous, so nothing changes."""
     sip_conf = tmp_path / "sip.conf"
     original = "[SEP112233445566](phone)\nsecret=a\nsecret=b\n"
     sip_conf.write_text(original, encoding="utf-8")
@@ -892,7 +905,7 @@ def test_legacy_mode_uses_mac_secret(
 def test_legacy_mode_fills_new_placeholder(
     mock_asterisk_env: dict[str, Path], sample_phone: Phone
 ) -> None:
-    """With the new template, legacy mode puts SEP<MAC> in --SIPSECRET--."""
+    """Verify behavior with the new template, legacy mode puts SEP<MAC> in --SIPSECRET--."""
     mac = sample_phone.mac_address
 
     _provision_phone(sample_phone, None)
@@ -919,7 +932,7 @@ def test_legacy_mode_replace_keeps_old_behaviour(
 def test_secret_mode_ignores_case_and_spaces(
     monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
-    """The setting is trimmed and case-insensitive."""
+    """Verify the setting is trimmed and case-insensitive."""
     monkeypatch.setenv("ASTERISK_CLI_SIP_SECRET_MODE", mode)
     get_settings.cache_clear()
     assert get_settings().sip_secret_mode == mode.strip().lower()
@@ -930,7 +943,7 @@ def test_invalid_secret_mode_changes_nothing(
     sample_phone: Phone,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A typo in the setting stops register and replace before any write."""
+    """Verify a typo in the setting stops register and replace before any write."""
     monkeypatch.setenv("ASTERISK_CLI_SIP_SECRET_MODE", "macc")
     get_settings.cache_clear()
     before = _snapshot(mock_asterisk_env)

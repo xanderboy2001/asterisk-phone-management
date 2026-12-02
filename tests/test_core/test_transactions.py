@@ -57,6 +57,7 @@ def _fail_with_broken_rollback(path: Path, mocker: MockerFixture) -> None:
 def test_config_transaction_success(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
+    """Verify config transaction success."""
     sip_conf = mock_asterisk_env["sip_conf"]
 
     with ConfigTransaction((sip_conf,)):
@@ -68,6 +69,7 @@ def test_config_transaction_success(
 def test_config_transaction_rollback_on_exception(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
+    """Verify config transaction rollback on exception."""
     sip_conf = mock_asterisk_env["sip_conf"]
     original_content = sip_conf.read_text(encoding="utf-8")
 
@@ -80,6 +82,7 @@ def test_config_transaction_rollback_on_exception(
 def test_config_transaction_backup_failure_raises_exception(
     tmp_path: Path,
 ) -> None:
+    """Verify config transaction backup failure raises exception."""
     non_existent_file = tmp_path / "missing.conf"
 
     with (
@@ -94,7 +97,7 @@ def test_config_transaction_rollback_os_error_handling(
     mocker: MockerFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A failed rollback is logged and the original error still propagates."""
+    """Verify a failed rollback is logged and the original error still propagates."""
     sip_conf = mock_asterisk_env["sip_conf"]
     with pytest.raises(RuntimeError, match="Simulated error"):
         _fail_with_broken_rollback(sip_conf, mocker)
@@ -122,7 +125,7 @@ def _delete_backups_then_fail(path: Path) -> None:
 def test_config_transaction_rollback_skips_missing_backup(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A backup deleted before rollback is skipped instead of crashing."""
+    """Verify a backup deleted before rollback is skipped instead of crashing."""
     sip_conf = mock_asterisk_env["sip_conf"]
     with pytest.raises(RuntimeError, match="Simulated error"):
         _delete_backups_then_fail(sip_conf)
@@ -170,7 +173,7 @@ def _assert_lock_free(sip_conf: Path) -> None:
 def test_transaction_times_out_while_locked(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A held lock makes the transaction give up without touching files."""
+    """Verify a held lock makes the transaction give up without touching files."""
     sip_conf = mock_asterisk_env["sip_conf"]
     with (
         pytest.raises(FileTransactionError, match="Another change"),
@@ -203,7 +206,7 @@ def test_transaction_lock_released_after_error(
 def test_transaction_lock_released_after_backup_failure(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """If a backup fails in __enter__, the lock is released anyway."""
+    """Verify that if a backup fails in __enter__, the lock is released anyway."""
     missing = mock_asterisk_env["etc_dir"] / "missing.conf"
     with (
         pytest.raises(FileTransactionError, match="Backup failed"),
@@ -229,7 +232,7 @@ def test_transaction_unopenable_lock_file(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """A lock file in a missing directory gives a clear error."""
+    """Verify a lock file in a missing directory gives a clear error."""
     monkeypatch.setenv(
         "ASTERISK_CLI_LOCK_FILE", str(tmp_path / "missing-dir" / "x.lock")
     )
@@ -244,7 +247,7 @@ def test_transaction_unopenable_lock_file(
 def test_transaction_waits_for_lock(
     mock_asterisk_env: dict[str, Path], held_lock: int
 ) -> None:
-    """A transaction waits and succeeds once the other holder lets go."""
+    """Verify a transaction waits and succeeds once the other holder lets go."""
     release = threading.Timer(
         0.2, fcntl.flock, args=(held_lock, fcntl.LOCK_UN)
     )
@@ -283,7 +286,7 @@ def test_transaction_release_without_lock_is_harmless(
 def test_rollback_restores_without_temp_files(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A rollback restores the original and leaves no temp files behind."""
+    """Verify a rollback restores the original and leaves no temp files behind."""
     sip_conf = mock_asterisk_env["sip_conf"]
     original = sip_conf.read_text(encoding="utf-8")
     sip_conf.chmod(0o640)
@@ -335,7 +338,7 @@ def test_backup_failure_is_reported_as_transaction_error(
 def test_unexpected_backup_error_is_not_disguised(
     mock_asterisk_env: dict[str, Path], mocker: MockerFixture
 ) -> None:
-    """A bug during backup surfaces as itself, and the lock is released."""
+    """Verify a bug during backup surfaces as itself, and the lock is released."""
     sip_conf = mock_asterisk_env["sip_conf"]
     mocker.patch.object(
         transactions, "backup_config_file", side_effect=RuntimeError("bug")

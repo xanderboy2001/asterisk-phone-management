@@ -20,7 +20,7 @@ test_inputs: dict[str, Input] = {}
 
 
 async def test_inputs_render_with_expected_labels(user: User) -> None:
-    """Every input factory renders its configured label."""
+    """Verify every input factory renders its configured label."""
 
     @ui.page("/__test_inputs")
     def _inputs_test_page() -> None:

@@ -35,7 +35,7 @@ def _match(line_number: int, text: str, file_path: Path = SIP) -> ConfigMatch:
 
 
 def test_apply_caller_id_updates_success() -> None:
-    """Only the matched line changes."""
+    """Verify only the matched line changes."""
     lines = [
         "[general]",
         "[SEP112233445566](phone)",
@@ -54,7 +54,7 @@ def test_apply_caller_id_updates_success() -> None:
 
 
 def test_apply_caller_id_updates_keeps_indentation() -> None:
-    """An indented callerid line stays indented."""
+    """Verify an indented callerid line stays indented."""
     lines = ['    callerid="Old" <1001>']
     result = _apply_caller_id_updates(
         lines, [_match(1, 'callerid="Old" <1001>')], '"New" <1001>'
@@ -64,7 +64,7 @@ def test_apply_caller_id_updates_keeps_indentation() -> None:
 
 @pytest.mark.parametrize("line_number", [0, 3, 99])
 def test_apply_caller_id_updates_missing_line(line_number: int) -> None:
-    """A line number outside the file is refused."""
+    """Verify a line number outside the file is refused."""
     lines = ["[general]", "callerid=test"]
     with pytest.raises(AsteriskCliError, match="no longer exists"):
         _apply_caller_id_updates(
@@ -73,7 +73,7 @@ def test_apply_caller_id_updates_missing_line(line_number: int) -> None:
 
 
 def test_apply_caller_id_updates_line_changed() -> None:
-    """A line that no longer reads as searched is refused (F-18)."""
+    """Verify a line that no longer reads as searched is refused (F-18)."""
     lines = ["[general]", 'callerid="Someone Else" <2002>']
     with pytest.raises(AsteriskCliError, match="changed since the search"):
         _apply_caller_id_updates(
@@ -82,7 +82,7 @@ def test_apply_caller_id_updates_line_changed() -> None:
 
 
 def test_apply_caller_id_updates_not_a_callerid_line() -> None:
-    """A match that isn't a callerid= line is refused."""
+    """Verify a match that isn't a callerid= line is refused."""
     lines = ["[general]", "secret=password"]
     with pytest.raises(AsteriskCliError, match="not a callerid= line"):
         _apply_caller_id_updates(
@@ -91,7 +91,7 @@ def test_apply_caller_id_updates_not_a_callerid_line() -> None:
 
 
 def test_apply_caller_id_updates_all_or_nothing() -> None:
-    """If one of several lines changed, none are updated."""
+    """Verify that if one of several lines changed, none are updated."""
     lines = ['callerid="A" <1001>', 'callerid="Changed" <1001>']
     original = list(lines)
     with pytest.raises(AsteriskCliError):
@@ -190,7 +190,7 @@ def test_edit_caller_id_rejects_injection(
 def test_edit_caller_id_rejects_other_files(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """A match from another file is refused before anything is touched."""
+    """Verify a match from another file is refused before anything is touched."""
     sip_conf = mock_asterisk_env["sip_conf"]
     before = sip_conf.read_text(encoding="utf-8")
     match = _match(
@@ -207,7 +207,7 @@ def test_edit_caller_id_rejects_other_files(
 def test_edit_caller_id_refuses_stale_line(
     mock_asterisk_env: dict[str, Path],
 ) -> None:
-    """If sip.conf changed after the search, nothing is written (F-18)."""
+    """Verify that if sip.conf changed after the search, nothing is written (F-18)."""
     sip_conf = mock_asterisk_env["sip_conf"]
     match = _match(6, 'callerid="John Doe" <1001>', sip_conf)
     # Someone inserts a line above the match after the search.

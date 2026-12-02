@@ -9,12 +9,12 @@ from asterisk_phone_management.core.constants import (
 
 
 def test_load_call_forwarding_users_missing_file(tmp_path: Path) -> None:
-    """A missing roster file yields an empty list."""
+    """Verify a missing roster file yields an empty list."""
     assert load_call_forwarding_users(tmp_path / "missing.toml") == []
 
 
 def test_load_call_forwarding_users_reads_users(tmp_path: Path) -> None:
-    """Each [[users]] table becomes a CallForwardingDefinition."""
+    """Verify each [[users]] table becomes a CallForwardingDefinition."""
     roster = tmp_path / "call_forwarding.toml"
     roster.write_text(
         "[[users]]\n"
@@ -33,7 +33,7 @@ def test_load_call_forwarding_users_reads_users(tmp_path: Path) -> None:
 
 
 def test_load_call_forwarding_users_no_users_key(tmp_path: Path) -> None:
-    """A roster file without a users table yields an empty list."""
+    """Verify a roster file without a users table yields an empty list."""
     roster = tmp_path / "call_forwarding.toml"
     roster.write_text("", encoding="utf-8")
     assert load_call_forwarding_users(roster) == []
@@ -45,7 +45,7 @@ EXAMPLE_ROSTER = (
 
 
 def test_example_roster_loads_users() -> None:
-    """The shipped example is a working roster once copied into place."""
+    """Verify the shipped example is a working roster once copied into place."""
     users = load_call_forwarding_users(EXAMPLE_ROSTER)
     assert users, "call_forwarding.example.toml loads no users"
     assert all(u.name and u.extension and u.forwarding_number for u in users)
