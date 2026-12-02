@@ -175,106 +175,30 @@ def _log_and_collect_matches(
     return collected
 
 
-def scan_asterisk_file_for_extension(
+def _scan_file(
     file_path: Path,
-    target_extension: str,
-    match_rule: Callable[[str, str], bool],
+    predicate: Callable[[str], bool],
 ) -> Iterable[ConfigMatch]:
-    """Search single asterisk config file for a given extension.
+    """Scan a text file and yield lines accepted by a predicate.
 
     Args:
-        file_path: Path to the config file to scan.
-        target_extension: Extension to search for.
-        match_rule: Match rule to use.
+        file_path: Path to the file to scan.
+        predicate: Function returning True when a line should be included.
 
     Yields:
-        ConfigMatch: Information about each match found.
+        ConfigMatch: Information about each matching line.
     """
     with file_path.open(mode="r", encoding="utf-8") as current_file:
-        for line_number, line_text in enumerate(current_file, start=1):
-            if match_rule(line_text, target_extension):
+        for line_number, line_text in enumerate(
+            iterable=current_file, start=1
+        ):
+            stripped: str = line_text.strip()
+            if predicate(stripped):
                 yield ConfigMatch(
                     file_path=file_path,
                     line_number=line_number,
-                    matched_text=line_text.strip(),
+                    matched_text=stripped,
                 )
-
-
-def scan_asterisk_file_for_mac_address(
-    file_path: Path,
-    mac_address: str,
-    match_rule: Callable[[str, str], bool],
-) -> Iterable[ConfigMatch]:
-    """Search single Asterisk config file for a given MAC address.
-
-    Args:
-        file_path: Path to the config file to scan.
-        mac_address: MAC address to search for.
-        match_rule: Callable used to decide whether a line matches.
-
-    Yields:
-        ConfigMatch: Information about each match found.
-    """
-    with file_path.open(mode="r", encoding="utf-8") as current_file:
-        for line_number, line_text in enumerate(current_file, start=1):
-            if match_rule(line_text, mac_address):
-                yield ConfigMatch(
-                    file_path=file_path,
-                    line_number=line_number,
-                    matched_text=line_text.strip(),
-                )
-
-
-def scan_xml_files_for_extension(
-    target_extension: str,
-) -> Iterable[ConfigMatch]:
-    """Scan all ``.cnf.xml`` files in ``TFTPBOOT`` for a given extension.
-
-    Args:
-        target_extension: Extension to search for.
-
-    Yields:
-        ConfigMatch: Information about each match found.
-    """
-    xml_files: Iterable[Path] = get_settings().tftpboot.glob(
-        pattern="*.cnf.xml"
-    )
-    needle: str = f"<featureLabel>{target_extension}</featureLabel>"
-
-    for file in xml_files:
-        with file.open(mode="r", encoding="utf-8") as current_file:
-            for line_number, line_text in enumerate(current_file, start=1):
-                if needle in line_text.strip():
-                    yield ConfigMatch(
-                        file_path=file,
-                        line_number=line_number,
-                        matched_text=line_text.strip(),
-                    )
-
-
-def scan_xml_files_for_mac_address(mac_address: str) -> Iterable[ConfigMatch]:
-    """Scan all ``.cnf.xml`` files in ``TFTPBOOT`` for a given MAC address.
-
-    Args:
-        mac_address: MAC address to search for.
-
-    Yields:
-        ConfigMatch: Information about the match.
-    """
-    xml_files: Iterable[Path] = get_settings().tftpboot.glob(
-        pattern="*.cnf.xml"
-    )
-    needle: str = f"<name>{SEP_PREFIX}{mac_address}</name>".upper()
-
-    for file in xml_files:
-        with file.open(mode="r", encoding="utf-8") as current_file:
-            for line_number, line_text in enumerate(current_file, start=1):
-                if needle in line_text.strip().upper():
-                    yield ConfigMatch(
-                        file_path=file,
-                        line_number=line_number,
-                        matched_text=line_text.strip(),
-                    )
 
 
 def search_for_extension(extension: str) -> list[ConfigMatch]:
@@ -297,16 +221,20 @@ def search_for_extension(extension: str) -> list[ConfigMatch]:
     for file_path, match_rule in scan_tasks:
         if not file_path.exists():
             continue
-        found = scan_asterisk_file_for_extension(
-            file_path=file_path,
-            target_extension=extension,
-            match_rule=match_rule,
+
+        found = _scan_file(
+            file_path,
+            lambda line, rule=match_rule: rule(line, extension),
         )
         all_matches.extend(_log_and_collect_matches(found))
 
-    all_matches.extend(
-        _log_and_collect_matches(scan_xml_files_for_extension(extension))
-    )
+    xml_needle: str = f"<featureLabel>{extension}</featureLabel>"
+
+    for file in get_settings().tftpboot.glob("*.cnf.xml"):
+        found = _scan_file(
+            file_path=file, predicate=lambda line: xml_needle in line
+        )
+        all_matches.extend(_log_and_collect_matches(found))
 
     if not all_matches:
         log.warning(
@@ -337,16 +265,18 @@ def search_for_mac_address(mac_address: str) -> list[ConfigMatch]:
     for file_path, match_rule in scan_tasks:
         if not file_path.exists():
             continue
-        found = scan_asterisk_file_for_mac_address(
-            file_path=file_path,
-            mac_address=mac_address,
-            match_rule=match_rule,
+        found = _scan_file(
+            file_path, lambda line, rule=match_rule: rule(line, mac_address)
         )
         all_matches.extend(_log_and_collect_matches(found))
 
-    all_matches.extend(
-        _log_and_collect_matches(scan_xml_files_for_mac_address(mac_address))
-    )
+    xml_needle: str = f"<name>{SEP_PREFIX}{mac_address}</name>"
+
+    for file in get_settings().tftpboot.glob("*.cnf.xml"):
+        found = _scan_file(
+            file_path=file, predicate=lambda line: xml_needle in line.upper()
+        )
+        all_matches.extend(_log_and_collect_matches(found))
 
     if not all_matches:
         msg = (
@@ -368,19 +298,13 @@ def search_for_caller_id(caller_id: str) -> list[ConfigMatch]:
         List of ConfigMatch dataclasses representing matches found or an
         empty list if SIP_CONF does not exist.
     """
-    if not get_settings().sip_conf.exists():
+    sip_conf = get_settings().sip_conf
+
+    if not sip_conf.exists():
         return []
 
-    all_matches: list[ConfigMatch] = []
+    matches = _scan_file(
+        sip_conf, lambda line: _is_caller_id_match(line, caller_id)
+    )
 
-    with get_settings().sip_conf.open(mode="r", encoding="utf-8") as file:
-        for line_number, line_text in enumerate(file, start=1):
-            if _is_caller_id_match(line_text, caller_id):
-                all_matches.append(
-                    ConfigMatch(
-                        file_path=get_settings().sip_conf,
-                        line_number=line_number,
-                        matched_text=line_text.strip(),
-                    )
-                )
-    return _log_and_collect_matches(all_matches)
+    return _log_and_collect_matches(matches)
