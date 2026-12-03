@@ -12,6 +12,7 @@ from asterisk_phone_management.cli.prompts import (
     _validate_vm_email,
     ask,
     prompt_search_method,
+    prompt_select_call_forwarding_definition,
     prompt_select_caller_id,
     prompt_use_voicemail,
     read_caller_id,
@@ -22,6 +23,7 @@ from asterisk_phone_management.cli.prompts import (
     read_new_password,
     read_search_query,
 )
+from asterisk_phone_management.core.constants import CallForwardingDefinition
 from asterisk_phone_management.core.exceptions import AsteriskCliError
 from asterisk_phone_management.schemas.models import ConfigMatch
 
@@ -395,3 +397,69 @@ def test_prompt_search_method_wording_fits_remove_and_replace(
         *(choice.description or "" for choice in kwargs["choices"]),
     ]
     assert not any("delete" in text.lower() for text in texts)
+
+
+def test_prompt_search_method_mac(fake_questionary: FakeQuestionary) -> None:
+    """Verify choosing MAC address returns the MAC search method."""
+    fake_questionary.select.return_value.ask.return_value = "mac"
+
+    assert prompt_search_method() == "mac"
+
+
+def test_prompt_search_method_unknown_answer(
+    fake_questionary: FakeQuestionary,
+) -> None:
+    """Verify an answer that isn't a known method is an error."""
+    fake_questionary.select.return_value.ask.return_value = "bogus"
+
+    with pytest.raises(AsteriskCliError, match="Unknown search method: bogus"):
+        prompt_search_method()
+
+
+def test_prompt_select_caller_id_specific_empty(
+    fake_questionary: FakeQuestionary,
+) -> None:
+    """Verify selecting no entries cancels instead of updating nothing."""
+    fake_questionary.select.return_value.ask.return_value = "select"
+    fake_questionary.checkbox.return_value.ask.return_value = []
+    matches = [
+        ConfigMatch(
+            file_path=Path("sip.conf"),
+            line_number=5,
+            matched_text='callerid="John" <1001>',
+        )
+    ]
+
+    with pytest.raises(KeyboardInterrupt, match="Prompt cancelled by user"):
+        prompt_select_caller_id(matches)
+
+
+FORWARDING_USER = CallForwardingDefinition(
+    name="Buzz Lightyear", extension="1001", forwarding_number="15555550100"
+)
+
+
+def test_prompt_select_call_forwarding_definition(
+    fake_questionary: FakeQuestionary, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify each roster user is offered and the chosen one is returned."""
+    monkeypatch.setattr(
+        prompts, "load_call_forwarding_users", lambda: [FORWARDING_USER]
+    )
+    fake_questionary.select.return_value.ask.return_value = FORWARDING_USER
+
+    assert prompt_select_call_forwarding_definition() == FORWARDING_USER
+    choices = fake_questionary.select.call_args.kwargs["choices"]
+    assert [choice.title for choice in choices] == ["Buzz Lightyear (1001)"]
+
+
+def test_prompt_select_call_forwarding_definition_no_users(
+    fake_questionary: FakeQuestionary, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify an empty roster is reported before any prompt is shown."""
+    monkeypatch.setattr(prompts, "load_call_forwarding_users", list)
+
+    with pytest.raises(AsteriskCliError, match="No call forwarding users"):
+        prompt_select_call_forwarding_definition()
+
+    fake_questionary.select.assert_not_called()
