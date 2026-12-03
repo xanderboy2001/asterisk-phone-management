@@ -1,6 +1,6 @@
 [project]
 name = "asterisk-phone-management"
-version = "0.4.0"
+version = "0.4.1"
 description = "A Python module to manage the Asterisk Phone system."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -185,11 +185,13 @@ commit_preprocessors = [
 ]
 commit_parsers = [
   { message = '^chore\(release\)', skip = true },
+  # Dependabot bumps; manual dependency changes are kept below.
+  { message = '^build\(deps(-dev)?\): bump', skip = true },
   { message = '^feat', group = '<!-- 0 -->Added' },
   { message = '^fix', group = '<!-- 1 -->Fixed' },
   { message = '^sec', group = '<!-- 2 -->Security' },
-  { message = '^(refactor|perf)', group = '<!-- 3 -->Changed' },
+  { message = '^(refactor|perf|revert)', group = '<!-- 3 -->Changed' },
+  { message = '^build\(deps\)', group = '<!-- 3 -->Changed' },
   { message = '^docs', group = '<!-- 4 -->Documentation' },
-  # Also skips Dependabot's build(deps) and build(deps-dev) bumps.
   { message = '^(test|style|ci|chore|build)', skip = true },
 ]

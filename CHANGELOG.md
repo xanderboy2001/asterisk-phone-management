@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-03
 
 ### Fixed
 
@@ -14,8 +14,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Update dnspython and opentelemetry-api
 - Deduplicate file scanner
 - Consolidate shared UI helpers
+- Reduce FastAPI production dependencies
 - Simplify phone configuration parsing
 - Reduce NiceGUI page complexity
 - Address stricter Ruff diagnostics
@@ -163,6 +165,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Refactor REQUIRED_FILES to use tuple instead of dict
 - Add error handling for user cancellation in prompt selection
 - Add 'Exit' option to menu and handle it in main loop
+- Switch filter search to shortcuts
 - Move functions
 - Reorganize into layered cli/core/services/schemas packages
 - Rename src package to asterisk_phone_management and adopt src-layout imports
@@ -170,10 +173,12 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Centralize search functions
 - Various fixes
 - Extract magic strings into centralized constants and fix typo
+- Upgrade locked dependencies and pin ty and ruff
 - Load call forwarding roster from config file
 - Use Annotated path params and drop redundant response_model
 - Add typed ask() wrapper for questionary prompts
 - Make None and empty-value checks explicit for ty
+- Certifi version bump
 - Keep secret-named constants out of log messages
 
 ### Documentation
@@ -181,7 +186,3 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Update module-level docstring
 - Add README and AGPL-3.0 license
 - State the extension-number PIN reset policy
-
-### revert
-
-- Switch filter search to shortcuts
