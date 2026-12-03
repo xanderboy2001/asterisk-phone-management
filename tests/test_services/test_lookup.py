@@ -202,3 +202,31 @@ def test_lookup_from_unreadable_xml(tmp_path: Path) -> None:
     )
     with pytest.raises(AsteriskCliError, match="Could not read phone config"):
         get_mac_from_ext([match])
+
+
+def test_get_mac_from_ext_skips_unusable_matches(
+    mock_asterisk_env: dict[str, Path],
+) -> None:
+    """Verify matches without a MAC are skipped until one has it."""
+    xml = mock_asterisk_env["tftp_dir"] / "SEP999999999999.cnf.xml"
+    xml.write_text("<device></device>\n", encoding="utf-8")
+    matches = [
+        ConfigMatch(
+            file_path=mock_asterisk_env["ext_conf"],
+            line_number=3,
+            matched_text="exten => 1001,n,Voicemail(1001,u)",
+        ),
+        ConfigMatch(file_path=xml, line_number=1, matched_text=""),
+        ConfigMatch(
+            file_path=mock_asterisk_env["vm_conf"],
+            line_number=2,
+            matched_text="1001 = 1234, John Doe",
+        ),
+        ConfigMatch(
+            file_path=mock_asterisk_env["sip_conf"],
+            line_number=3,
+            matched_text="[SEP112233445566](phone)",
+        ),
+    ]
+
+    assert get_mac_from_ext(matches) == "112233445566"

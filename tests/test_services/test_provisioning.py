@@ -957,3 +957,19 @@ def test_invalid_secret_mode_changes_nothing(
     with pytest.raises(ValidationError, match="sip_secret_mode"):
         replace_phone(EXISTING, NEW_MAC)
     _assert_untouched(mock_asterisk_env, before)
+
+
+def test_resolve_phone_mac_without_extension_config(
+    mock_asterisk_env: dict[str, Path],
+) -> None:
+    """Verify a MAC found only on a commented-out dialplan line is reported."""
+    mock_asterisk_env["ext_conf"].write_text(
+        "[default]\n; exten => 3003,1,Dial(SIP/SEP112233445566,14,t)\n",
+        encoding="utf-8",
+    )
+    mock_asterisk_env["existing_xml"].unlink()
+
+    with pytest.raises(
+        AsteriskCliError, match="no configuration for its extension 3003"
+    ):
+        resolve_phone("mac", OLD_MAC)

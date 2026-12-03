@@ -1,6 +1,7 @@
 """Tests for the search page."""
 
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -9,6 +10,9 @@ from nicegui.testing import User
 
 from asterisk_phone_management.schemas.models import ConfigMatch
 from asterisk_phone_management.web.pages import search as search_page
+
+if TYPE_CHECKING:
+    from asterisk_phone_management.core.constants import SearchMethod
 
 search_page.register_page()
 
@@ -180,3 +184,31 @@ async def test_search_unexpected_error_is_reported(
     user.find("Enter an Extension").type("1234")
     user.find(ui.button).click()
     await user.should_see("Couldn't search for '1234': unexpected error")
+
+
+@pytest.mark.parametrize("method", ["bogus", ""])
+def test_run_search_unknown_method_returns_nothing(
+    monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    """Verify an unknown method searches nothing and returns no matches."""
+    for name in (
+        "search_for_extension",
+        "search_for_mac_address",
+        "search_for_caller_id",
+    ):
+        monkeypatch.setattr(search_page, name, MagicMock(return_value=["x"]))
+
+    assert search_page._run_search("1001", cast("SearchMethod", method)) == []
+
+
+async def test_search_without_method_shows_no_input(user: User) -> None:
+    """Verify clearing the method removes the search input."""
+    await user.open("/search")
+    await user.should_see("Enter an Extension")
+    radio = next(iter(user.find(ui.radio).elements))
+    assert isinstance(radio, ui.radio)
+
+    radio.value = None
+
+    await user.should_not_see("Enter an Extension")
+    await user.should_not_see("Enter a MAC Address")

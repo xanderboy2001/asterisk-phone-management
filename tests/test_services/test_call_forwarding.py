@@ -233,3 +233,70 @@ def test_forwarding_enabled_reads_state(
     )
 
     assert call_forwarding.forwarding_enabled(USER) is expected
+
+
+ENABLED_LINE = f"exten => 1001,1,Dial(SIP/SEP112233445566{FORWARD},14,t)"
+
+
+def test_enable_rejects_already_enabled_line() -> None:
+    """Verify enabling an already enabled line is refused."""
+    with pytest.raises(AsteriskServiceError, match="already enabled"):
+        call_forwarding._enable_forwarding_text(ENABLED_LINE, USER)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [DISABLED_LINE, "exten => 1001,1,Dial(SIP/SEP112233445566,14,t)"],
+    ids=["already-disabled", "no-forwarding-target"],
+)
+def test_disable_rejects_line_that_is_not_enabled(line: str) -> None:
+    """Verify disabling a line without an active forwarding target is refused."""
+    with pytest.raises(AsteriskServiceError, match="already disabled"):
+        call_forwarding._disable_forwarding_text(line, USER)
+
+
+def test_disable_moves_target_behind_comment() -> None:
+    """Disabling is the exact inverse of enabling."""
+    assert (
+        call_forwarding._disable_forwarding_text(ENABLED_LINE, USER)
+        == DISABLED_LINE
+    )
+
+
+def test_toggle_disables_forwarding(
+    mock_asterisk_env: dict[str, Path], mocker: MockerFixture
+) -> None:
+    """Verify disabling rewrites only the user's line in extensions.conf."""
+    ext_conf = mock_asterisk_env["ext_conf"]
+    ext_conf.write_text(f"[default]\n{ENABLED_LINE}\n", encoding="utf-8")
+    mocker.patch.object(
+        call_forwarding,
+        "get_call_forwarding_config",
+        return_value=ConfigMatch(
+            file_path=ext_conf, line_number=2, matched_text=ENABLED_LINE
+        ),
+    )
+
+    call_forwarding.toggle_call_forwarding(USER, "disable")
+
+    assert ext_conf.read_text(encoding="utf-8") == (
+        f"[default]\n{DISABLED_LINE}\n"
+    )
+
+
+def test_write_config_update_rejects_changed_line(tmp_path: Path) -> None:
+    """Verify a line that no longer holds the searched text isn't rewritten."""
+    conf = tmp_path / "extensions.conf"
+    conf.write_text("[default]\nexten => 2002,1,Hangup\n", encoding="utf-8")
+    match = ConfigMatch(
+        file_path=conf, line_number=2, matched_text=DISABLED_LINE
+    )
+
+    with pytest.raises(AsteriskCliError, match="Expected text not found"):
+        call_forwarding._write_config_update(
+            match, DISABLED_LINE, ENABLED_LINE
+        )
+
+    assert conf.read_text(encoding="utf-8") == (
+        "[default]\nexten => 2002,1,Hangup\n"
+    )

@@ -483,3 +483,18 @@ def test_handle_toggle_call_forwarding_declined(
     handle_toggle_call_forwarding()
 
     mock_toggle.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "handler", [handle_remove_phone, handle_replace_phone]
+)
+def test_unknown_search_method_does_nothing(
+    mocker: MockerFixture, handler: Callable[[], None]
+) -> None:
+    """Verify a search method without a key reader stops before any lookup."""
+    mocker.patch(f"{HANDLERS}.prompt_search_method", return_value="callerid")
+    mock_resolve = mocker.patch(f"{HANDLERS}.resolve_phone")
+
+    handler()
+
+    mock_resolve.assert_not_called()

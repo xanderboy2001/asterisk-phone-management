@@ -121,3 +121,17 @@ def test_view_active_calls_keyboard_interrupt(
     assert mock_calls.call_count == 2
     live = mock_live.return_value.__enter__.return_value
     live.update.assert_called_once()
+
+
+@pytest.mark.usefixtures("wide_console")
+def test_print_phone_table_without_caller_id(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify the caller ID column is left out when the phone has none."""
+    print_phone_table(
+        Phone(extension="1001", mac_address="AABBCCDDEEFF", caller_id="")
+    )
+
+    out = capsys.readouterr().out
+    assert "AABBCCDDEEFF" in out
+    assert "Caller ID" not in out

@@ -267,3 +267,44 @@ async def test_failed_update_does_not_reload(
     user.find(marker="confirm-yes").click()
     await user.should_see("Failed to set caller ID")
     mock_reload.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("extension", "caller_id", "message"),
+    [
+        ("  ", '"New Name" <1001>', "No extension!"),
+        ("1001", "  ", "No caller ID!"),
+        ("12", '"New Name" <12>', "Extension must be 4 digits."),
+        (
+            "1001",
+            '"New Name" <1001>;note',
+            "Caller ID cannot contain line breaks or semicolons.",
+        ),
+    ],
+    ids=["no-extension", "no-caller-id", "bad-extension", "bad-caller-id"],
+)
+async def test_on_submit_rejects_invalid_input(
+    user: User,
+    mock_edit: MagicMock,
+    extension: str,
+    caller_id: str,
+    message: str,
+) -> None:
+    """Verify invalid input is reported before the confirm dialog opens."""
+
+    @ui.page("/__test_edit_caller_id_submit")
+    def _submit_test_page() -> None:
+        """Scratch page that submits fixed values to ``on_submit``."""
+        ui.button(
+            "Go",
+            on_click=lambda: edit_caller_id.on_submit(
+                extension, caller_id, MATCHES["1001"]
+            ),
+        )
+
+    await user.open("/__test_edit_caller_id_submit")
+    user.find("Go").click()
+
+    await user.should_see(message)
+    await user.should_not_see(marker="confirm-yes")
+    mock_edit.assert_not_called()
