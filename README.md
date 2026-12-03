@@ -1,11 +1,38 @@
 # asterisk-phone-management
 
+[![CI](https://github.com/xanderboy2001/asterisk-phone-management/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xanderboy2001/asterisk-phone-management/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/xanderboy2001/asterisk-phone-management)](https://github.com/xanderboy2001/asterisk-phone-management/releases/latest)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)
+![Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
+
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![ty](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json)](https://github.com/astral-sh/ty)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org/)
+
 A Python CLI, web UI, and REST API for managing Asterisk PBX phones: register, replace, and remove Cisco SIP phones, search configs, reset voicemail PINs, edit caller IDs, toggle call forwarding, and reboot phones.
 
 It edits the standard Asterisk configuration files (`sip.conf`, `extensions.conf`, `voicemail.conf`) and the Cisco `.cnf.xml` provisioning files served over TFTP. Every change is backed up first and rolled back if anything fails.
 
 > [!WARNING]
 > Login is optional and off by default. Without it, anyone who can reach the port can reboot phones, reset voicemail PINs, and change call routing. Always set `ASTERISK_CLI_ALLOWED_NETWORKS`, and set `ASTERISK_CLI_WEB_AUTH=basic` if more than your team can reach the server. Basic auth over plain HTTP sends the password unencrypted, so use HTTPS if the login matters.
+
+## How it works
+
+```mermaid
+flowchart LR
+  CLI["CLI (menu)"] --> Services
+  Web["Web UI (NiceGUI)"] --> Services
+  API["REST API (FastAPI)"] --> Services
+  Services -- changes --> Tx["Locked transaction<br/>backup + rollback"]
+  Tx --> Conf["sip.conf<br/>extensions.conf<br/>voicemail.conf"]
+  Tx --> Xml["SEP&lt;MAC&gt;.cnf.xml<br/>(TFTP)"]
+  Services -. "asterisk -rx" .-> Asterisk[(Asterisk)]
+  Services -. ssh .-> Phone[Cisco phone]
+```
+
+All three front ends call the same service layer, so a change made from the web UI is checked and written the same was as one made from the CLI. Only one change runs at a time across every process.
 
 ## Features
 
@@ -89,6 +116,7 @@ Imports do not load dotenv, read the forwarding roster, configure logging, or mo
 | `ASTERISK_CLI_WEB_PASSWORD`         | _Required for basic_                                  | Shared login password                                                                         |
 | `ASTERISK_CLI_LOCK_FILE`            | `/etc/asterisk/.asterisk-phone-management.lock`       | Lock that stops the CLI and web UI from editing at once                                       |
 | `ASTERISK_CLI_SIP_SECRET_MODE`      | `random`                                              | `random` for a new random SIP password per phone, or `mac` for the legacy `SEP<MAC>` password |
+| `EDITOR`                            | _None (tries nvim, vim, nano)_                        | Editor for **Edit System Files**; may include arguments, e.g. `code --wait`                   |
 
 > [!IMPORTANT]
 > Phone reboots need ASTERISK_CLI_PHONE_SSH_USER and ASTERISK_CLI_PHONE_SSH_PASS.
@@ -124,7 +152,7 @@ uv run menu -v       # with debug logging
 ### Web UI and API
 
 ```bash
-uv run fastapi run --host 127.0.0.1 --port 8000
+uv run uvicorn asterisk_phone_management.api.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 - Web UI: `http://127.0.0.1:8000/`
@@ -174,23 +202,43 @@ uv run ty check
 uv run pytest
 ```
 
-Tests run against temporary copies of the config files and never touch a real Asterisk installation.
+Tests run against temporary copies of the config files and never touch a real Asterisk installation. They run in random order, and CI fails if line or branch coverage drops below 100%.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Releasing
 
-1. On a `release/vX.Y.Z` branch, run `uv version --bump minor` (or `patch`/`major`), open a PR, and merge it.
-2. Tag the merge commit on `main` and push the tag, using the commands below.
-3. The **Release** workflow checks that the tag matches `pyproject.toml`, runs the checks, builds the wheel, and publishes a GitHub release with the files listed under [Installation](#installation).
+1. Find the next version from the commits since the last tag. `fix` commits give a patch release, and `feat` commits give a minor one:
 
-```bash
-git switch main && git pull
-git tag -a v0.2.0 -m "Release 0.2.0"
-git push origin v0.2.0
-```
+  ```bash
+  uv run git-cliff --bumped-version
+  ```
+
+2. On a `release/vX.Y.Z` branch, set the version and add the new section to [CHANGELOG.md](CHANGELOG.md), then edit the generated entries by hand:
+
+  ```bash
+  uv version X.Y.Z
+  uv run git-cliff --unreleased --tag vX.Y.Z --prepend CHANGELOG.md
+  ```
+
+3. Commit with `chore(release): X.Y.Z`, open a PR, and merge it.
+4. Tag the merge commit on `main` and push the tag:
+
+  ```bash
+  git switch main && git pull
+  git tag -a vX.Y.Z -m "Release X.Y.Z"
+  git push origin vX.Y.Z
+  ```
+
+5. The **Release** workflow checks that the tag matches `pyproject.toml`, runs the checks, builds the wheel, and publishes a GitHub release with the files listed under [Installation](#installation).
+
+Don't run `git-cliff -o CHANGELOG.md` after editing entries by hand; it regenerates the whole file and drops the edits.
 
 Versions follow [Semantic Versioning](https://semver.org): plain `MAJOR.MINOR.PATCH`, one step after the latest release. A pre-commit hook and CI reject any other version, and the Release workflow rejects a tag that doesn't bump it.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## Security
 
