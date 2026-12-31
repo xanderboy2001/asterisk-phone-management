@@ -17,6 +17,10 @@ from asterisk_phone_management.schemas.models import ConfigMatch
 # Matches the mailbox number and the PIN field of a voicemail.conf entry.
 _VM_PIN_RE = re.compile(r"^(\s*\d+\s*=>?\s*)[^,]*")
 
+# Matches each device dialed by an extensions.conf line.
+_DIAL_DEVICE_RE = re.compile(r"SIP/(S[EI]P[0-9A-F]{12})", re.IGNORECASE)
+_DIAL_LINE_RE = re.compile(r"^exten\s*=>\s*(\d{4})\s*,.*\bDial\(")
+
 
 def extension_line_re(extension: str) -> re.Pattern[str]:
     """Build a pattern for dialplan lines that belong to one extension.
@@ -308,3 +312,27 @@ def search_for_caller_id(caller_id: str) -> list[ConfigMatch]:
     )
 
     return _log_and_collect_matches(matches)
+
+
+def map_devices_to_extensions() -> dict[str, str]:
+    """Map each dialded device to its extension.
+
+    Returns:
+        Device names, such as SEP5CE17611705A, mapped to the first
+        extension that dials them.
+    """
+    extensions: dict[str, str] = {}
+    matches = _scan_file(
+        get_settings().extensions_conf,
+        lambda line: _DIAL_LINE_RE.match(line) is not None,
+    )
+
+    for match in matches:
+        line = match.matched_text.split(";")[0]
+        dial_line = _DIAL_LINE_RE.match(line)
+        if not dial_line:
+            continue
+        for device in _DIAL_DEVICE_RE.findall(line):
+            extensions.setdefault(device.upper(), dial_line[1])
+
+    return extensions
