@@ -69,10 +69,10 @@ async def _on_submit(phone: Phone, voicemail: Voicemail | None) -> bool:
     detail = f"MAC: {phone.mac_address}, caller ID: {phone.caller_id}"
     if voicemail:
         detail += f", voicemail: {voicemail.name} ({voicemail.email})"
-        if not await confirm(
-            message=f"Register extension {phone.extension}?", detail=detail
-        ):
-            return False
+    if not await confirm(
+        message=f"Register extension {phone.extension}?", detail=detail
+    ):
+        return False
 
     try:
         register_phone(phone, voicemail)

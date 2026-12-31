@@ -66,7 +66,9 @@ def _create_card(
         ui.label(card_label).classes(CARD_LABEL_CLASSES)
         ui.button(
             text=button_label, on_click=lambda: ui.navigate.to(page)
-        ).props(BUTTON_PROPS).classes(f"mt-2 {BUTTON_CLASSES}")
+        ).props(BUTTON_PROPS).classes(f"mt-2 {BUTTON_CLASSES}").mark(
+            f"open-{page}"
+        )
 
 
 def register_page() -> None:
