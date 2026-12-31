@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from nicegui import ui
 
 from asterisk_phone_management.web.pages import (
+    add_phone,
     edit_caller_id,
     home,
     reboot_phone,
@@ -20,6 +21,7 @@ def mount_ui(app: FastAPI) -> None:
         app: The FastAPI application instance to attach NiceGUI to.
     """
     home.register_page()
+    add_phone.register_page()
     search.register_page()
     reboot_phone.register_page()
     voicemail_reset.register_page()

@@ -65,7 +65,7 @@ def _save_caller_id(
             textColor="dark",
         )
         return False
-    except Exception:  # ruff: ignore[blind-except] - last-resort handler
+    except Exception:  # ruff: ignore[catch-exception-or-base-exception] - last-resort handler
         report_unexpected_error(f"set the caller ID for extension {extension}")
         return False
 

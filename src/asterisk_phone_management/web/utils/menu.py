@@ -6,6 +6,7 @@ from asterisk_phone_management.web.utils.styles import LINK_CLASSES
 
 _NAV_LINKS: tuple[tuple[str, str], ...] = (
     ("Home", "/"),
+    ("Add a Phone", "/add-phone"),
     ("Search", "/search"),
     ("VM Reset", "/voicemail-reset"),
     ("Reboot", "/reboot-phone"),

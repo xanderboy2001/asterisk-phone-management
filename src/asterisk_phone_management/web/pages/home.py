@@ -31,6 +31,7 @@ class CardConfig:
 
 
 _CARDS: tuple[CardConfig, ...] = (
+    CardConfig(icon="add", label="Add a Phone", target="/add-phone"),
     CardConfig(icon="phone", label="Search for a Phone", target="/search"),
     CardConfig(
         icon="voicemail",
