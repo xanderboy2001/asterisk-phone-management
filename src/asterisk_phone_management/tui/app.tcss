@@ -1,0 +1,13 @@
+Input {
+  border: round $primary;
+}
+
+DataTable {
+  height: 1fr;
+}
+
+#details {
+  height: 5;
+  border: round $primary;
+  padding: 0 1;
+}
