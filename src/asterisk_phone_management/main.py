@@ -3,6 +3,8 @@
 import argparse
 from typing import TYPE_CHECKING
 
+from asterisk_phone_management.tui.app import PhoneApp
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -123,6 +125,13 @@ def _parse_args(args: list[str] | None = None) -> argparse.Namespace:
         required=False,
         help="Enable verbose logging.",
     )
+    parser.add_argument(
+        "-t",
+        "--tui",
+        action="store_true",
+        required=False,
+        help="Enable the experimental TUI.",
+    )
 
     return parser.parse_args(args)
 
@@ -161,6 +170,7 @@ def main() -> None:
     """
     parsed_args = _parse_args()
     verbose: bool = bool(parsed_args.verbose)
+    use_tui: bool = bool(parsed_args.tui)
 
     configure_logging(verbose=verbose)
     if verbose:
@@ -172,23 +182,26 @@ def main() -> None:
         log.error(str(err))
         raise SystemExit(1) from err
 
-    while True:
-        selected = questionary.select(
-            message="Choose an option:",
-            choices=MENU_OPTIONS,
-            use_shortcuts=True,
-        ).ask()
+    if use_tui:
+        PhoneApp().run()
+    else:
+        while True:
+            selected = questionary.select(
+                message="Choose an option:",
+                choices=MENU_OPTIONS,
+                use_shortcuts=True,
+            ).ask()
 
-        if selected is None or selected == "exit":
-            break
+            if selected is None or selected == "exit":
+                break
 
-        console.print()
-        try:
-            selected()
-        except KeyboardInterrupt:
-            log.warning("Operation cancelled by user.")
-        except AsteriskCliError as err:
-            log.error("Operation failed: %s", err)
-        except Exception:  # ruff: ignore[blind-except] - top-level safety net
-            log.exception("Unexpected error. The menu is still running.")
-        console.print()
+            console.print()
+            try:
+                selected()
+            except KeyboardInterrupt:
+                log.warning("Operation cancelled by user.")
+            except AsteriskCliError as err:
+                log.error("Operation failed: %s", err)
+            except Exception:  # ruff: ignore[catch-exception-or-base-exception] - top-level safety net
+                log.exception("Unexpected error. The menu is still running.")
+            console.print()
