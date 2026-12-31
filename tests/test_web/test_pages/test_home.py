@@ -2,7 +2,7 @@
 
 from nicegui.testing import User
 
-from asterisk_phone_management.web.pages import home
+from asterisk_phone_management.web.pages import add_phone, home
 
 home.register_page()
 
@@ -17,6 +17,7 @@ async def test_home_page_shows_heading_and_cards(user: User) -> None:
 
 async def test_home_page_first_card_navigates_to_search(user: User) -> None:
     """Verify clicking the first card's Open button navigates to /search."""
+    add_phone.register_page()
     await user.open("/")
-    user.find("Open").click()
-    await user.should_see("Search by Extension")
+    user.find(marker="open-/add-phone").click()
+    await user.should_see("Enter a MAC Address")

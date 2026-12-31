@@ -1,6 +1,7 @@
 """Pages package for Asterisk Phone Management web interface."""
 
 from asterisk_phone_management.web.pages import (
+    add_phone,
     edit_caller_id,
     home,
     reboot_phone,
@@ -10,6 +11,7 @@ from asterisk_phone_management.web.pages import (
 )
 
 __all__: list[str] = [
+    "add_phone",
     "edit_caller_id",
     "home",
     "reboot_phone",
