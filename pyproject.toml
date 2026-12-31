@@ -33,7 +33,7 @@ dev = [
   "pytest-cov>=7.1.0",
   "pytest-mock>=3.15.1",
   "pytest-randomly>=5.0.0",
-  "ruff==0.17.6",
+  "ruff==0.17.8",
   "ty==1.1.0",
   "types-pexpect>=4.9.0.20260518",
 ]
@@ -69,7 +69,7 @@ ignore = [
   # ruff only sees `raise` written directly in a function, so Raises:
   # entries for exceptions raised by helpers (ensure_valid, ask) are
   # reported as extraneous. Those entries are correct; keep them.
-  "docstring-extraneous-exception",
+  "extraneous-docstring-exception",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -77,9 +77,9 @@ ignore = [
   # Pytest uses bare assert statements for expectations.
   "assert",
   # Tests mirror validators that intentionally return True or an error string.
-  "boolean-type-hint-positional-argument",
+  "boolean-annotated-positional-parameter",
   # Fixed test credentials are fixtures, never production secrets.
-  "hardcoded-password-func-arg",
+  "hardcoded-password-argument",
   # Fixed test passwords and PINs are intentional credential fixtures.
   "hardcoded-password-string",
   # tests/ is discovered by pytest and is not an installed package.
@@ -101,7 +101,7 @@ ignore = [
   # Test names describe behavior; per-test docstrings are not required.
   "undocumented-public-function",
   # Test doubles may accept callback arguments they intentionally ignore.
-  "unused-lambda-argument",
+  "unused-lambda-parameter",
 ]
 # Tests intentionally invoke the Git available on PATH, matching developer usage.
 "tests/test_check_version.py" = ["start-process-with-partial-path"]

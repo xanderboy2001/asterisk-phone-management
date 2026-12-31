@@ -76,7 +76,7 @@ def validate_vm_field(value: str) -> bool | str:
 
 
 # Validators intentionally return True for success or a string error message.
-def ensure_valid(result: bool | str) -> None:  # ruff: ignore[boolean-type-hint-positional-argument]
+def ensure_valid(result: bool | str) -> None:  # ruff: ignore[boolean-annotated-positional-parameter]
     """Raise if a validator result is an error message.
 
     Args:

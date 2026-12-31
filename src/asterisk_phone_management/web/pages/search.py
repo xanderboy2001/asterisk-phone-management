@@ -143,7 +143,7 @@ def _search_page() -> None:
                     return
             try:
                 response_data = _run_search(search_val, _method)
-            except Exception:  # ruff: ignore[catch-exception-or-base-exception] - last-resort handler
+            except Exception:  # ruff: ignore[catch-exception-or-base-exception]
                 report_unexpected_error(f"search for {search_val!r}")
                 return
 

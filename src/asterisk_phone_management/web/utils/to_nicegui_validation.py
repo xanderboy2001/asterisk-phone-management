@@ -2,7 +2,7 @@
 
 
 # This adapter accepts the validators' intentional True-or-error-string result.
-def to_nicegui_validation(result: bool | str) -> str | None:  # ruff: ignore[boolean-type-hint-positional-argument]
+def to_nicegui_validation(result: bool | str) -> str | None:  # ruff: ignore[boolean-annotated-positional-parameter]
     """Convert a validator response into format required by NiceGUI inputs.
 
     Args:

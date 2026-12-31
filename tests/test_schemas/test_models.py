@@ -23,7 +23,7 @@ def test_config_match_immutability(tmp_path: Path) -> None:
     )
     with pytest.raises(AttributeError):
         # setattr deliberately attempts mutation to verify the frozen dataclass.
-        setattr(match, "line_number", 20)  # ruff: ignore[set-attr-with-constant]
+        setattr(match, "line_number", 20)  # ruff: ignore[setattr-with-constant]
 
 
 def test_phone_and_voicemail_models() -> None:

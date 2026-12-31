@@ -34,7 +34,7 @@ def reload_after_change(module: AsteriskModule) -> None:
             textColor="dark",
         )
         return
-    except Exception:  # ruff: ignore[blind-except] - last-resort handler
+    except Exception:  # ruff: ignore[catch-exception-or-base-exception] - last-resort handler
         log.exception("Unexpected error reloading %s", module.name)
         ui.notify(
             f"Saved, but reloading the {module.name} failed unexpectedly. "

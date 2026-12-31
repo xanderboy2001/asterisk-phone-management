@@ -65,7 +65,7 @@ async def on_submit(user: CallForwardingDefinition) -> None:
             textColor="dark",
         )
         return
-    except Exception:  # ruff: ignore[blind-except] - last-resort handler
+    except Exception:  # ruff: ignore[catch-exception-or-base-exception] - last-resort handler
         report_unexpected_error(f"read call forwarding for {user.name}")
         return
 
@@ -92,7 +92,7 @@ async def on_submit(user: CallForwardingDefinition) -> None:
             textColor="dark",
         )
         return
-    except Exception:  # ruff: ignore[blind-except] - last-resort handler
+    except Exception:  # ruff: ignore[catch-exception-or-base-exception] - last-resort handler
         report_unexpected_error(f"{action} call forwarding for {user.name}")
         return
 

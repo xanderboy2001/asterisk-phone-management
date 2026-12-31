@@ -74,7 +74,7 @@ async def on_submit(extension: str | None) -> None:
             multi_line=True,
         )
         return
-    except Exception:  # ruff: ignore[blind-except] - last-resort handler
+    except Exception:  # ruff: ignore[catch-exception-or-base-exception] - last-resort handler
         report_unexpected_error(
             f"reset the voicemail password for {extension}"
         )
