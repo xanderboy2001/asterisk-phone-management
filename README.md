@@ -39,7 +39,7 @@ All three front ends call the same service layer, so a change made from the web 
 | Feature                                        | CLI | Web UI | API |
 | ---------------------------------------------- | :-: | :----: | :-: |
 | Search by extension, MAC address, or caller ID | ✅  |   ✅   | ✅  |
-| Register a new phone (with optional voicemail) | ✅  |        |     |
+| Register a new phone (with optional voicemail) | ✅  |   ✅   |     |
 | Replace a phone (swap MAC address)             | ✅  |        |     |
 | Remove a phone                                 | ✅  |        |     |
 | Reset a voicemail PIN                          | ✅  |   ✅   |     |
