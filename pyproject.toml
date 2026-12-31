@@ -13,6 +13,8 @@ dependencies = [
   "questionary>=2.1.1",
   "rich>=15.0.0",
   "starlette>=1.9.0",
+  "textual>=8.2.8",
+  "typing-extensions>=4.16.0",
   "uvicorn[standard]>=0.54.0",
 ]
 license = "AGPL-3.0-or-later"
